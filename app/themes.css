@@ -1,0 +1,75 @@
+/* The animal themes. Each one sets the colors and the pictures that style.css uses.
+   The pictures are drawn by scripts/make-animals.js. */
+
+/* ---------- Capy: milk tea and apples ---------- */
+:root[data-look='capybara'] {
+  --paper: #f1dcbd; --panel: #f9ecd8; --sheet: #fffaf1; --ink: #3d2615; --soft: #73533a; --line: #3d26152b; --wine: #8f3f0c; --on-wine: #fff8ee; --rose: #d98238; --star: #c8102e; --veil: #3d261573; --mark: #ffd58a;
+  --shadow: 0 14px 26px -14px #3d261599; --button: #a84e14; --petals: .3; --stem: #6f8f4e; --top: #f5e5cc;
+  --mini: url(capybara-face.svg); --here: url(capybara-snack.svg); --mini-pale: url(capybara-button.svg); --bud: url(capybara-snack.svg); --folded: url(capybara-asleep.svg); --unfolded: url(capybara-awake.svg);
+  --sprig: url(capybara-row.svg); --sprig-2: url(capybara-row-2.svg); --corner-tl: url(capybara-corner-tl.svg); --corner-br: url(capybara-corner-br.svg);
+  --garland: url(capybara-garland.svg); --near: url(capybara-scatter.svg); --far: url(capybara-rain.svg);
+  --ears: url(capybara-ears.svg); --scene-empty: url(capybara-scene-diary.svg); --scene-letter: url(capybara-scene-letter.svg); --scene-night: url(capybara-scene-moon.svg);
+  --cactus: url(capybara-cactus.svg); --cactus-size: 16px 11.6px;
+}
+@media (prefers-color-scheme: dark) { :root[data-look='capybara']:not([data-theme='light']) {
+  --paper: #2a1b11; --panel: #3b281a; --sheet: #342216; --ink: #f8e8d3; --soft: #d0b08f; --line: #f8e8d32e; --wine: #f6c08a; --on-wine: #2a1b11; --rose: #b8702f; --star: #ff8d93; --veil: #120a0499; --mark: #7d5215; --shadow: 0 14px 26px -14px #000c; --button: #eba763; --petals: .24; --stem: #86a463; --top: #332216;
+} }
+:root[data-look='capybara'][data-theme='dark'], [data-look='capybara'] body.night {
+  --paper: #2a1b11; --panel: #3b281a; --sheet: #342216; --ink: #f8e8d3; --soft: #d0b08f; --line: #f8e8d32e; --wine: #f6c08a; --on-wine: #2a1b11; --rose: #b8702f; --star: #ff8d93; --veil: #120a0499; --mark: #7d5215; --shadow: 0 14px 26px -14px #000c; --button: #eba763; --petals: .24; --stem: #86a463; --top: #332216;
+}
+[data-look='capybara'] .flower0 { --flower: url(capybara-0.svg); } [data-look='capybara'] .flower1 { --flower: url(capybara-1.svg); } [data-look='capybara'] .flower2 { --flower: url(capybara-2.svg); } [data-look='capybara'] .flower3 { --flower: url(capybara-3.svg); }
+[data-look='capybara'] .flower4 { --flower: url(capybara-4.svg); } [data-look='capybara'] .flower5 { --flower: url(capybara-5.svg); } [data-look='capybara'] .flower6 { --flower: url(capybara-6.svg); } [data-look='capybara'] .flower7 { --flower: url(capybara-7.svg); }
+[data-look='capybara'] .flower8 { --flower: url(capybara-8.svg); } [data-look='capybara'] .flower9 { --flower: url(capybara-9.svg); } [data-look='capybara'] .flower10 { --flower: url(capybara-10.svg); } [data-look='capybara'] .flower11 { --flower: url(capybara-11.svg); }
+
+/* ---------- Roony, the raccoon: misty blue and Asian pears ---------- */
+:root[data-look='raccoon'] {
+  --paper: #d3dfe6; --panel: #e8eff3; --sheet: #fafcfc; --ink: #232d37; --soft: #50606c; --line: #232d372b; --wine: #265673; --on-wine: #f6fbfd; --rose: #6b9ab5; --star: #c8102e; --veil: #232d3773; --mark: #ffe08f;
+  --shadow: 0 14px 26px -14px #232d3799; --button: #37678a; --petals: .3; --stem: #7d9a6a; --top: #dfe8ed;
+  --mini: url(raccoon-face.svg); --here: url(raccoon-snack.svg); --mini-pale: url(raccoon-button.svg); --bud: url(raccoon-snack.svg); --folded: url(raccoon-asleep.svg); --unfolded: url(raccoon-awake.svg);
+  --sprig: url(raccoon-row.svg); --sprig-2: url(raccoon-row-2.svg); --corner-tl: url(raccoon-corner-tl.svg); --corner-br: url(raccoon-corner-br.svg);
+  --garland: url(raccoon-garland.svg); --near: url(raccoon-scatter.svg); --far: url(raccoon-rain.svg);
+  --ears: url(raccoon-ears.svg); --scene-empty: url(raccoon-scene-nap.svg); --scene-letter: url(raccoon-scene-letter.svg); --scene-night: url(raccoon-scene-moon.svg);
+  --cactus: url(raccoon-cactus.svg); --cactus-size: 16px 11.6px;
+}
+@media (prefers-color-scheme: dark) { :root[data-look='raccoon']:not([data-theme='light']) {
+  --paper: #18212a; --panel: #25323e; --sheet: #1f2b36; --ink: #e6eef3; --soft: #a6b9c6; --line: #e6eef32e; --wine: #abd5ec; --on-wine: #18212a; --rose: #4f7f9b; --star: #ff8d93; --veil: #05090d99; --mark: #6b5516; --shadow: 0 14px 26px -14px #000c; --button: #93c4df; --petals: .24; --stem: #86a37a; --top: #1f2a35;
+} }
+:root[data-look='raccoon'][data-theme='dark'], [data-look='raccoon'] body.night {
+  --paper: #18212a; --panel: #25323e; --sheet: #1f2b36; --ink: #e6eef3; --soft: #a6b9c6; --line: #e6eef32e; --wine: #abd5ec; --on-wine: #18212a; --rose: #4f7f9b; --star: #ff8d93; --veil: #05090d99; --mark: #6b5516; --shadow: 0 14px 26px -14px #000c; --button: #93c4df; --petals: .24; --stem: #86a37a; --top: #1f2a35;
+}
+[data-look='raccoon'] .flower0 { --flower: url(raccoon-0.svg); } [data-look='raccoon'] .flower1 { --flower: url(raccoon-1.svg); } [data-look='raccoon'] .flower2 { --flower: url(raccoon-2.svg); } [data-look='raccoon'] .flower3 { --flower: url(raccoon-3.svg); }
+[data-look='raccoon'] .flower4 { --flower: url(raccoon-4.svg); } [data-look='raccoon'] .flower5 { --flower: url(raccoon-5.svg); } [data-look='raccoon'] .flower6 { --flower: url(raccoon-6.svg); } [data-look='raccoon'] .flower7 { --flower: url(raccoon-7.svg); }
+[data-look='raccoon'] .flower8 { --flower: url(raccoon-8.svg); } [data-look='raccoon'] .flower9 { --flower: url(raccoon-9.svg); } [data-look='raccoon'] .flower10 { --flower: url(raccoon-10.svg); } [data-look='raccoon'] .flower11 { --flower: url(raccoon-11.svg); }
+
+/* ---------- Red, the red panda: pastel light red and peaches ---------- */
+:root[data-look='red-panda'] {
+  --paper: #f9c4bc; --panel: #fde3de; --sheet: #fff8f5; --ink: #3a1a13; --soft: #77413a; --line: #3a1a132b; --wine: #96271c; --on-wine: #fff6f3; --rose: #b93a2e; --star: #c8102e; --veil: #3a1a1373; --mark: #ffcf7a;
+  --shadow: 0 14px 26px -14px #3a1a1399; --button: #b23a2b; --petals: .3; --stem: #7d9a6a; --top: #fbd5cf;
+  --mini: url(red-panda-face.svg); --here: url(red-panda-snack.svg); --mini-pale: url(red-panda-button.svg); --bud: url(red-panda-snack.svg); --folded: url(red-panda-asleep.svg); --unfolded: url(red-panda-awake.svg);
+  --sprig: url(red-panda-row.svg); --sprig-2: url(red-panda-row-2.svg); --corner-tl: url(red-panda-corner-tl.svg); --corner-br: url(red-panda-corner-br.svg);
+  --garland: url(red-panda-garland.svg); --near: url(red-panda-scatter.svg); --far: url(red-panda-rain.svg);
+  --ears: url(red-panda-ears.svg); --scene-empty: url(red-panda-scene-nap.svg); --scene-letter: url(red-panda-scene-letter.svg); --scene-night: url(red-panda-scene-moon.svg);
+  --cactus: url(red-panda-cactus.svg); --cactus-size: 16px 11.6px;
+}
+@media (prefers-color-scheme: dark) { :root[data-look='red-panda']:not([data-theme='light']) {
+  --paper: #251d0b; --panel: #382d14; --sheet: #2e250f; --ink: #faf0d2; --soft: #d0bd8c; --line: #faf0d22e; --wine: #f7c766; --on-wine: #251d0b; --rose: #a8802c; --star: #ff8d93; --veil: #0f0b0299; --mark: #7d5215; --shadow: 0 14px 26px -14px #000c; --button: #f0ad5c; --petals: .24; --stem: #86a463; --top: #2f2510;
+} }
+:root[data-look='red-panda'][data-theme='dark'], [data-look='red-panda'] body.night {
+  --paper: #251d0b; --panel: #382d14; --sheet: #2e250f; --ink: #faf0d2; --soft: #d0bd8c; --line: #faf0d22e; --wine: #f7c766; --on-wine: #251d0b; --rose: #a8802c; --star: #ff8d93; --veil: #0f0b0299; --mark: #7d5215; --shadow: 0 14px 26px -14px #000c; --button: #f0ad5c; --petals: .24; --stem: #86a463; --top: #2f2510;
+}
+[data-look='red-panda'] .flower0 { --flower: url(red-panda-0.svg); } [data-look='red-panda'] .flower1 { --flower: url(red-panda-1.svg); } [data-look='red-panda'] .flower2 { --flower: url(red-panda-2.svg); } [data-look='red-panda'] .flower3 { --flower: url(red-panda-3.svg); }
+[data-look='red-panda'] .flower4 { --flower: url(red-panda-4.svg); } [data-look='red-panda'] .flower5 { --flower: url(red-panda-5.svg); } [data-look='red-panda'] .flower6 { --flower: url(red-panda-6.svg); } [data-look='red-panda'] .flower7 { --flower: url(red-panda-7.svg); }
+[data-look='red-panda'] .flower8 { --flower: url(red-panda-8.svg); } [data-look='red-panda'] .flower9 { --flower: url(red-panda-9.svg); } [data-look='red-panda'] .flower10 { --flower: url(red-panda-10.svg); } [data-look='red-panda'] .flower11 { --flower: url(red-panda-11.svg); }
+
+/* ---------- all animals ---------- */
+:root:is([data-look='capybara'], [data-look='raccoon'], [data-look='red-panda']) { --turn: -10deg; --sprig-w: 116px; --garland-w: 720px; --garland-h: 46px; }
+@media (max-width: 800px) {
+  :root:is([data-look='capybara'], [data-look='raccoon'], [data-look='red-panda']) { --garland-w: 626px; --garland-h: 40px; }
+  :is([data-look='capybara'], [data-look='raccoon'], [data-look='red-panda']) .home { padding-top: 34px; }
+}
+/* The garden: each year is an animal, a snack or a plant on top of a cactus. The cactus is taller when the year has more pages. */
+:is([data-look='capybara'], [data-look='raccoon'], [data-look='red-panda']) .garden nav { --size: 26px; }
+:is([data-look='capybara'], [data-look='raccoon'], [data-look='red-panda']) .garden i { width: 18px; background: var(--cactus) bottom / var(--cactus-size) repeat-y; }
+:is([data-look='capybara'], [data-look='raccoon'], [data-look='red-panda']) .garden i::before { left: calc(50% - var(--size) / 2); bottom: calc(100% - 7px); }
+/* The name of a place on the map starts below the feet. */
+:is([data-look='capybara'], [data-look='raccoon'], [data-look='red-panda']) .spot span { top: calc(100% + 1px); }

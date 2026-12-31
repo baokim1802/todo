@@ -1,0 +1,7 @@
+node_modules/
+/dist/
+*.tmp
+
+# The address of your database. Without this file each device asks for it once
+/supabase.config.json
+supabase/.temp/

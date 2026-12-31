@@ -1,0 +1,80 @@
+// The to-do app: the sign-in, the top bar and Settings. The to-dos themselves are in todo-ui.js.
+import { kept } from './boxes.js';
+import { chooseLook, lookSettings, settingsPart, showScene } from './looks.js';
+import { ask, closeSheet, esc, openSheet, toast } from './parts.js';
+import { newKey, removeKey, shortcutSheet } from './shortcut.js';
+import { chooseConnection, readHash, setupLink, signIn } from './sign-in.js';
+import { HTTP, createClient } from './supa.js';
+import { VIEW } from './todo-rules.js';
+import * as todos from './todo-ui.js';
+
+const TITLE = 'To-do';
+const NAME = 'todo'; // what the copies on this device are called
+const connection = kept('todo:connection');
+const NAV = [['', 'To-do', VIEW.WEEK], ['calendar', 'Calendar', VIEW.MONTH], ['someday', 'Someday', VIEW.SOMEDAY], ['stats', 'Stats', VIEW.STATS]];
+
+const $ = (selector) => document.querySelector(selector);
+let db;
+
+function show() {
+  const path = location.hash.replace(/^#\/?/, '');
+  const [current, , view] = NAV.find(([place]) => place === path) ?? NAV[0];
+  $('#nav').innerHTML = NAV.map(([place, name]) => `<a href="#/${place}" ${place === current ? 'aria-current="page"' : ''}>${name}</a>`).join('');
+  $('#main').innerHTML = `<div data-todo="${view}"></div>`;
+  $('#main').scrollTop = 0;
+  showScene();
+  todos.draw();
+}
+
+const settingsSheet = () => openSheet('Settings', `<div class="settings">
+  ${lookSettings()}
+  ${settingsPart('iPhone shortcut', '<button class="btn" data-do="shortcut">Set it up</button>')}
+  ${settingsPart('Devices', '<button class="btn" data-do="copy-link">Add a device</button>')}
+  ${settingsPart(`This device: ${esc(db.user.email)}`, '<button class="btn" data-do="sign-out">Sign out</button>')}</div>`);
+
+const actions = {
+  close: closeSheet,
+  settings: settingsSheet,
+  shortcut: () => shortcutSheet(db, connection.load()),
+  'new-key': () => newKey(db, connection.load()),
+  'remove-key': () => removeKey(db, connection.load()),
+  async copy({ dataset }) {
+    await navigator.clipboard.writeText(dataset.copy);
+    toast('Copied.');
+  },
+  async 'copy-link'() {
+    await navigator.clipboard.writeText(setupLink(connection));
+    toast('The link is copied. Open or paste it on the new device, then sign in.');
+  },
+  async 'sign-out'() {
+    if (!await ask('Sign out and remove the to-dos from this device? They stay in your account.', 'Sign out') || !await todos.leave()) return;
+    await db.signOut();
+    location.assign(location.pathname);
+  },
+};
+
+function problem(err) {
+  console.error(err);
+  if (err.status === HTTP.UNAUTHORIZED && !db.user) return location.reload(); // back to the sign-in page. What is not sent yet stays on this device
+  toast(err.message, true);
+}
+
+async function start() {
+  const link = readHash();
+  await chooseConnection(connection, link, TITLE, 'your to-dos');
+  db = createClient({ ...connection.load(), storage: kept('todo:session') });
+  await signIn(db, link, TITLE);
+  await todos.start({ client: db, name: NAME, report: problem });
+  document.addEventListener('click', (e) => {
+    const button = e.target.closest('[data-do]');
+    if (button) Promise.resolve(actions[button.dataset.do](button)).catch(problem);
+  });
+  document.addEventListener('change', (e) => chooseLook(e.target));
+  window.addEventListener('hashchange', show);
+  $('#header').hidden = false;
+  navigator.storage?.persist?.(); // asks the browser not to clean up changes that are not sent yet
+  show();
+}
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch((err) => console.error(err));
+start().catch((err) => { $('#main').innerHTML = `<p class="empty">Your to-dos could not be opened.<br><small>${esc(err.message)}</small></p>`; console.error(err); });

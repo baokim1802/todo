@@ -1,0 +1,296 @@
+// Shows the to-dos and does what their buttons say. The to-do app and the diary both use it.
+// An element with data-todo="week" shows the week, and draw() fills it. todo-rules.js has the names of the screens.
+import { addDays, addMonths, isDay, monthKey, today, weekOf } from './dates.js';
+import { ask, closeSheet, esc, field, openSheet, plural } from './parts.js';
+import * as data from './todo-data.js';
+import { stepPeriod } from './todo-stats.js';
+import { COLOR, FILTER, MAX_LETTERS, PERIOD, REPEAT_LABEL } from './todo-rules.js';
+import * as views from './todo-views.js';
+
+const SYNC_MS = 60_000; // looks for changes of other devices while the app is on the screen
+const POP_MS = 400; // as long as the animation in todo.css
+const PHONE = matchMedia('(max-width: 800px)');
+
+const at = {
+  chosen: null, // the day you chose, or null for today, so the app goes on to the next day by itself
+  get day() { return this.chosen ?? today(); },
+  month: monthKey(today()),
+  filter: FILTER.ALL, // the id of a category, or one of FILTER
+  period: PERIOD.WEEK,
+  anchor: today(), // a day in the period of the statistics
+  get isPhone() { return PHONE.matches; },
+  popped: '', // the to-do that was ticked just now. Only its box moves
+  links: [], // buttons to other screens beside the title of the week: [address, name]
+  switcher: () => '', // more buttons beside the title of the month, as HTML
+};
+
+// ---------- showing ----------
+
+const drawn = new WeakMap(); // element -> the HTML it has now, so an element that stays the same is left alone
+
+/** Fills all to-do parts of the page. What you are typing and how far you scrolled stay as they are. */
+export function draw() {
+  if (drag?.isMoving) return; // the end of the drag draws again
+  if (at.filter !== FILTER.ALL && at.filter !== FILTER.NONE && !data.todos().categories.some((one) => one.id === at.filter)) at.filter = FILTER.ALL;
+  for (const host of document.querySelectorAll('[data-todo]')) {
+    const html = `${data.trouble ? `<p class="notice trouble">${data.trouble}</p>` : ''}${views[host.dataset.todo](at, host.dataset)}`;
+    if (drawn.get(host) === html && host.firstChild) continue;
+    const typed = [...host.querySelectorAll('input[name=text]')].map(({ dataset, value }) => [dataset.key, value]).filter(([, value]) => value);
+    const scrolled = [...host.querySelectorAll('[data-keep]')].map((el) => [el.dataset.keep, el.scrollTop]).filter(([, top]) => top);
+    const focused = host.contains(document.activeElement) ? document.activeElement.dataset.key : null;
+    host.innerHTML = html;
+    drawn.set(host, html);
+    const byKey = (key) => host.querySelector(`[data-key="${CSS.escape(key)}"]`);
+    for (const [key, value] of typed) { const input = byKey(key); if (input) input.value = value; }
+    for (const [name, top] of scrolled) { const el = host.querySelector(`[data-keep="${CSS.escape(name)}"]`); if (el) el.scrollTop = top; }
+    if (focused) byKey(focused)?.focus({ preventScroll: true });
+  }
+}
+
+/** Chooses what the screens show, before they are drawn: { day, month }. */
+export function look({ day, month }) {
+  if (isDay(day)) at.chosen = day === today() ? null : day;
+  if (isDay(`${month}-01`)) at.month = month;
+}
+
+let popTimer;
+/** Lets the box of a to-do jump once. */
+function pop(key) {
+  at.popped = key;
+  clearTimeout(popTimer);
+  popTimer = setTimeout(() => { at.popped = ''; }, POP_MS);
+}
+
+/** Shows a change at once, and waits until it is kept on this device. */
+async function doing(change) {
+  draw();
+  await change;
+  draw();
+}
+
+const itemOf = (el) => { const { id, day } = el.closest('[data-id]').dataset; return data.todos().find(id, day || null); };
+const isShown = ({ category }) => at.filter === FILTER.ALL || (category?.id ?? FILTER.NONE) === at.filter;
+const left = (before) => data.todos().leftBefore(before).filter(isShown);
+const moveToToday = (items) => Promise.all(items.map((item) => data.moveTo(item, today())));
+
+// ---------- pop-ups ----------
+
+const chips = (name, options, chosen) => `<div class="row">${options.map(([value, label, cls = '']) => `<label class="chip ${cls}"><input type="radio" name="${name}" value="${value}" ${value === chosen ? 'checked' : ''}>${label}</label>`).join('')}</div>`;
+const NEW = 'new'; // the choice that makes a category while you edit a to-do
+
+function editSheet(item) {
+  const { task, day, isDone, category } = item;
+  const { categories } = data.todos();
+  openSheet('Edit', `<form class="edit-todo" data-todo-form="save" data-id="${task.id}" data-day="${day ?? ''}">
+    ${field('To-do', 'text', { value: task.text, required: true, attrs: `maxlength="${MAX_LETTERS.TEXT}" autocomplete="off"` })}
+    <div class="pair">${field('Day', 'day', { type: 'date', value: day ?? '', hint: 'Empty means someday' })}${field('Time', 'time', { type: 'time', value: task.time ?? '' })}</div>
+    <fieldset><legend>Category</legend>${chips('category', [['', 'None'], ...categories.map((one) => [one.id, `<i class="dot tint-${one.color}"></i>${esc(one.name)}`]), [NEW, 'New…']], category?.id ?? '')}
+      <input name="new-category" maxlength="${MAX_LETTERS.CATEGORY}" placeholder="Name of the new category" aria-label="Name of the new category" autocomplete="off"></fieldset>
+    <fieldset><legend>Repeat</legend>${chips('repeat', [['', 'Never'], ...Object.entries(REPEAT_LABEL)], task.repeat ?? '')}</fieldset>
+    ${field('Note', 'note', { value: task.note, attrs: `maxlength="${MAX_LETTERS.NOTE}" autocomplete="off"` })}
+    ${task.repeat ? '<p><small>The words, the time and the category change on all of its days. A new day moves only this one.</small></p>' : ''}
+    <footer><button type="button" class="btn" data-todo-do="delete">Delete</button><button type="button" class="btn" data-todo-do="toggle">${isDone ? 'Not done' : 'Done'}</button><button class="btn primary">Save</button></footer></form>`);
+}
+
+const deleteSheet = (item) => openSheet('Delete', `<p>“${esc(item.task.text)}” repeats. What do you want to delete?</p><footer data-id="${item.task.id}" data-day="${item.day}">
+  <button class="btn" data-todo-do="delete-one">Only this day</button><button class="btn primary" data-todo-do="delete-later">This day and all later ones</button></footer>`);
+
+const categoriesSheet = () => openSheet('Categories', `<ul class="category-list">${data.todos().categories.map((one) => `<li><button data-todo-do="edit-category" data-category="${one.id}"><i class="dot tint-${one.color}"></i>${esc(one.name)}</button></li>`).join('')}</ul>
+  <footer><button class="btn primary" data-todo-do="edit-category">New category</button></footer>`);
+
+/** The first color that no category has yet. */
+const nextColor = () => { const used = new Set(data.todos().categories.map((one) => one.color)); return Object.values(COLOR).find((color) => !used.has(color)) ?? COLOR.RED; };
+const categoryOf = (id) => data.todos().categories.find((one) => one.id === id);
+function categorySheet(category) {
+  const chosen = category?.color ?? nextColor();
+  openSheet(category ? 'Edit category' : 'New category', `<form data-todo-form="save-category" data-category="${category?.id ?? ''}">${field('Name', 'name', { value: category?.name ?? '', required: true, attrs: `maxlength="${MAX_LETTERS.CATEGORY}" autocomplete="off"` })}
+    <fieldset class="colors"><legend>Color</legend>${Object.values(COLOR).map((color) => `<label title="${color}"><input type="radio" name="color" value="${color}" ${color === chosen ? 'checked' : ''} aria-label="${color}"><i class="dot tint-${color}"></i></label>`).join('')}</fieldset>
+    <footer>${category ? '<button type="button" class="btn" data-todo-do="delete-category">Delete</button>' : ''}<button class="btn primary">Save</button></footer></form>`);
+}
+
+// ---------- what buttons do ----------
+
+const actions = {
+  edit: (el) => { const item = itemOf(el); if (item) editSheet(item); },
+  toggle(el) { const item = itemOf(el); closeSheet(); return doing(data.tick(item, !item.isDone)); },
+  async delete(el) {
+    const item = itemOf(el);
+    if (item.task.repeat) return deleteSheet(item);
+    if (!await ask(`Delete “${item.task.text}”?`, 'Delete', 'Keep it')) return;
+    closeSheet();
+    await doing(data.remove(item, false));
+  },
+  'delete-one'(el) { const item = itemOf(el); closeSheet(); return doing(data.remove(item, false)); },
+  'delete-later'(el) { const item = itemOf(el); closeSheet(); return doing(data.remove(item, true)); },
+  pick({ dataset }) { look({ day: dataset.day }); draw(); },
+  'to-today'() { at.chosen = null; at.month = monthKey(today()); draw(); },
+  'step-week'({ dataset }) { look({ day: addDays(at.day, 7 * dataset.step) }); draw(); },
+  'step-month'({ dataset }) { at.month = addMonths(at.month, Number(dataset.step)); draw(); },
+  'step-period'({ dataset }) { at.anchor = stepPeriod(at.period, at.anchor, Number(dataset.step)); draw(); },
+  period({ dataset }) { at.period = dataset.period; at.anchor = today(); draw(); },
+  'move-day': ({ dataset }) => doing(moveToToday(data.todos().on(dataset.day).filter((item) => isShown(item) && !item.isDone && !item.task.repeat))),
+  'move-left': () => doing(moveToToday(left(at.isPhone ? today() : weekOf(today())[0]))),
+  'show-left'() { openSheet('Left from before', '<div data-todo="left"></div>'); draw(); },
+  categories: categoriesSheet,
+  'edit-category': ({ dataset }) => categorySheet(categoryOf(dataset.category)),
+  async 'delete-category'(el) {
+    const category = categoryOf(el.closest('form').dataset.category);
+    if (!await ask(`Delete the category “${category.name}”? Its to-dos stay.`, 'Delete', 'Keep it')) return;
+    await doing(data.removeCategory(category));
+    categoriesSheet();
+  },
+};
+
+const clean = (text) => text.normalize('NFC').trim();
+const forms = {
+  async add(values, form) {
+    const text = clean(values.get('text'));
+    if (!text) return;
+    form.reset();
+    await doing(data.add(text, form.dataset.day || null, [FILTER.ALL, FILTER.NONE].includes(at.filter) ? null : at.filter));
+  },
+  async save(values, form) {
+    const item = itemOf(form);
+    if (!item) throw new Error('This to-do was deleted or moved on another device.');
+    const [text, day, repeat] = [clean(values.get('text')), values.get('day') || null, values.get('repeat') || null];
+    if (!text) throw new Error('Write what there is to do first.');
+    if (repeat && !day) throw new Error('A to-do that repeats needs a day to start on.');
+    let category = values.get('category') || null;
+    if (category === NEW) {
+      const name = clean(values.get('new-category'));
+      if (!name) throw new Error('Write the name of the new category first.');
+      category = await data.addCategory(name, nextColor());
+    }
+    closeSheet();
+    await doing(data.save(item, { text, note: clean(values.get('note')), time: values.get('time') || null, category_id: category, day, repeat }));
+  },
+  async 'save-category'(values, form) {
+    const name = clean(values.get('name'));
+    if (!name) throw new Error('Write a name first.');
+    const category = categoryOf(form.dataset.category);
+    await doing(category ? data.saveCategory(category, name, values.get('color')) : data.addCategory(name, values.get('color')));
+    categoriesSheet();
+  },
+};
+
+// ---------- dragging ----------
+
+const START_PX = 6; // a mouse that moves less than this is a click
+const HOLD_MS = 350; // how long a finger rests on a to-do before it can be dragged
+let drag = null; // { row, x, y, isTouch, isMoving, timer }
+let isAfterDrag = false; // the click that follows a drag must not open the to-do
+
+function startDrag(e) {
+  const row = e.target.closest('.todos > li[data-id]');
+  if (!row || e.button !== 0 || !e.isPrimary || e.target.closest('.box') || row.closest('dialog')) return;
+  drag = { row, x: e.clientX, y: e.clientY, isTouch: e.pointerType !== 'mouse', isMoving: false };
+  if (drag.isTouch) drag.timer = setTimeout(lift, HOLD_MS);
+}
+function lift() {
+  drag.isMoving = true;
+  drag.row.classList.add('lifted');
+  document.body.classList.add('dragging');
+}
+function moveDrag(e) {
+  if (!drag.isMoving) {
+    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < START_PX) return;
+    if (drag.isTouch) return endDrag(false); // the finger scrolls
+    lift();
+  }
+  const under = document.elementFromPoint(e.clientX, e.clientY);
+  const target = under?.closest('[data-drop]');
+  document.querySelector('.drop-here')?.classList.remove('drop-here');
+  drag.target = target;
+  if (!target) return;
+  target.classList.add('drop-here');
+  const list = target.querySelector('.todos');
+  if (!list) return; // a day of the week strip or of the month
+  const other = under.closest('.todos > li');
+  if (!other) { if (drag.row.parentElement !== list) list.append(drag.row); return; }
+  const { top, height } = other.getBoundingClientRect();
+  other[e.clientY < top + height / 2 ? 'before' : 'after'](drag.row);
+}
+/** Puts the to-do where it was dropped, or back when `isKept` is false. */
+async function endDrag(isKept) {
+  const { row, target, isMoving, timer } = drag;
+  clearTimeout(timer);
+  drag = null;
+  if (!isMoving) return;
+  isAfterDrag = true;
+  setTimeout(() => { isAfterDrag = false; });
+  document.body.classList.remove('dragging');
+  document.querySelector('.drop-here')?.classList.remove('drop-here');
+  const item = itemOf(row);
+  const day = target?.dataset.drop || null;
+  const isInList = target?.contains(row);
+  const [above, below] = [row.previousElementSibling, row.nextElementSibling].map((el) => (isInList && el ? itemOf(el) : null));
+  document.querySelectorAll('[data-todo]').forEach((host) => drawn.delete(host)); // the rows were moved by hand
+  if (!isKept || !target || !item || (!isInList && day === item.day)) return draw();
+  await doing(isInList ? data.place(item, day, above, below) : data.moveTo(item, day));
+}
+
+// ---------- starting ----------
+
+let problem = console.error;
+
+function listen() {
+  document.addEventListener('click', (e) => {
+    if (isAfterDrag) { e.preventDefault(); e.stopPropagation(); return; }
+    const button = e.target.closest('[data-todo-do]');
+    if (button) Promise.resolve(actions[button.dataset.todoDo](button)).catch(problem);
+  }, true);
+  document.addEventListener('submit', async (e) => {
+    const name = e.target.dataset.todoForm;
+    if (!name) return;
+    e.preventDefault();
+    try { await forms[name](new FormData(e.target), e.target); } catch (err) { problem(err); }
+  });
+  document.addEventListener('change', (e) => {
+    const { target } = e;
+    if (target.matches('[data-todo-tick]')) {
+      const item = itemOf(target);
+      if (!item) return draw();
+      if (target.checked) pop(target.dataset.key.replace('tick:', ''));
+      doing(data.tick(item, target.checked)).catch(problem);
+    }
+    if (target.dataset.todoChange === 'filter') {
+      if (target.value === 'edit') { target.value = at.filter; return categoriesSheet(); }
+      at.filter = target.value;
+      draw();
+    }
+  });
+  document.addEventListener('pointerdown', startDrag);
+  document.addEventListener('pointermove', (e) => { if (drag) moveDrag(e); });
+  document.addEventListener('pointerup', () => { if (drag) endDrag(true).catch(problem); });
+  document.addEventListener('pointercancel', () => { if (drag) endDrag(false).catch(problem); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && drag) endDrag(false).catch(problem); });
+  document.addEventListener('touchmove', (e) => { if (drag?.isMoving) e.preventDefault(); }, { passive: false }); // the page must not scroll under a to-do that you drag
+  document.addEventListener('contextmenu', (e) => { if (drag?.isTouch) e.preventDefault(); });
+  PHONE.addEventListener('change', draw);
+  const refresh = () => { if (!document.hidden) { draw(); data.sync().catch(problem); } };
+  setInterval(refresh, SYNC_MS);
+  document.addEventListener('visibilitychange', refresh);
+  window.addEventListener('online', refresh);
+}
+
+/**
+ * Opens the to-dos and keeps them in step. `client` is the signed-in database and `name` the name of the copies on this device.
+ * `links` and `switcher` add buttons (see `at`), `changed` runs after something new came, and `report` shows a problem.
+ */
+export async function start({ client, name, links = [], switcher = () => '', changed = () => {}, report }) {
+  problem = report;
+  Object.assign(at, { links, switcher });
+  data.reportTo(report);
+  await data.open({ client, name, changed() { draw(); changed(); } });
+  listen();
+  data.sync().catch(problem);
+}
+
+/** Asks before this device forgets to-dos that are not sent yet, and removes them. Returns false when you want to keep them. */
+export async function leave() {
+  await data.sync().catch(() => {});
+  const count = data.countWaiting();
+  if (count && !await ask(`${plural(count, 'change')} of your to-dos ${count === 1 ? 'is' : 'are'} not in the database yet and will be lost.`, 'Go on')) return false;
+  await data.forget();
+  return true;
+}

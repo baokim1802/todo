@@ -1,0 +1,98 @@
+/* What the diary and the to-do app share: the colors of the Roses theme, the top bar, buttons, fields, pop-ups and the sign-in.
+   The other themes are in themes.css: they set the same variables. */
+:root {
+  --paper: #f0cfcd; --panel: #f8e6e3; --sheet: #fdf4f1; --ink: #3a0d1a; --soft: #75424b; --line: #3a0d1a2b; --wine: #7d1730; --on-wine: #fff4f1; --rose: #b8505e; --star: #c8102e; --veil: #3a0d1a73; --mark: #f6c9a8;
+  --shadow: 0 14px 26px -14px #3a0d1a99; --button: #98364a; --petals: .5; --stem: #6f8a5c;
+  --serif: 'EB Garamond', Georgia, serif; --sans: 'Be Vietnam Pro', system-ui, sans-serif; --side: max(4vw, 18px); --bar: 0px; color-scheme: light;
+  /* The bar of the browser: 55% of the panel color on the paper color. */
+  --top: #f4dcd9;
+  /* the pictures */
+  --mini: url(rose-mini.webp); --here: url(rose-mini.webp); --mini-pale: url(rose-mini-pale.webp); --bud: url(rose-budlet.webp); --folded: url(rose-budlet.webp); --unfolded: url(rose-mini.webp); --turn: 40deg;
+  --sprig: url(rose-twig.webp); --sprig-2: url(rose-twig-3.webp); --sprig-w: 98px; --corner-tl: url(rose-corner-tl.webp); --corner-br: url(rose-corner-br.webp);
+  --garland: url(rose-garland-long.webp); --garland-w: 2880px; --garland-h: 34px; --near: url(rose-scatter.webp); --far: url(rose-rain.webp);
+  --ears: url(rose-ears.svg); --scene-empty: url(rose-scene-planet.svg); --scene-letter: url(rose-scene-letter.svg); --scene-night: url(rose-scene-moon.svg);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) {
+  --paper: #2d0d17; --panel: #3f1622; --sheet: #381420; --ink: #f9e2dd; --soft: #d3a4a4; --line: #f9e2dd2e; --wine: #eeb8b6; --on-wine: #2d0d17; --rose: #b4505f; --star: #ff8d93; --veil: #12040999; --mark: #7a4326; --shadow: 0 14px 26px -14px #000c; --button: #e3a5a8; --petals: .25; --top: #37121d; color-scheme: dark;
+} }
+:root[data-theme='dark'], body.night {
+  --paper: #2d0d17; --panel: #3f1622; --sheet: #381420; --ink: #f9e2dd; --soft: #d3a4a4; --line: #f9e2dd2e; --wine: #eeb8b6; --on-wine: #2d0d17; --rose: #b4505f; --star: #ff8d93; --veil: #12040999; --mark: #7a4326; --shadow: 0 14px 26px -14px #000c; --button: #e3a5a8; --petals: .25; --top: #37121d; color-scheme: dark;
+}
+* { box-sizing: border-box; min-width: 0; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--wine) 35%, transparent) transparent; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { margin: 0; display: flex; flex-direction: column; background: var(--paper); color: var(--ink); font: 400 15px/1.55 var(--sans); -webkit-text-size-adjust: 100%; }
+h1, h2, h3, p, figure, fieldset, ul { margin: 0; padding: 0; border: 0; }
+h1, h2, h3, .n { font-family: var(--serif); font-weight: 500; font-variant-numeric: lining-nums; line-height: 1.12; text-wrap: balance; }
+h1 { font-size: 38px; } h2 { font-size: 27px; } h3 { font-size: 21px; } small { font-size: 13px; color: var(--soft); }
+a { color: inherit; text-decoration: none; } p a, li a { text-decoration: underline; text-decoration-color: var(--rose); text-underline-offset: 3px; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; }
+:focus-visible { outline: 2px solid var(--wine); outline-offset: 3px; }
+
+/* ---------- petals and the picture in the corner ---------- */
+/* The petals repeat, so the layer moves by one picture and starts again. */
+body::before { content: ''; position: fixed; z-index: -2; inset: -680px 0 0; pointer-events: none; background: var(--near) 0 0 / 1480px 680px, var(--far) 0 0 / 760px 680px; opacity: var(--petals); animation: petals 70s linear infinite; }
+body::after { content: ''; position: fixed; z-index: -1; right: 10px; bottom: 0; width: 190px; height: 190px; pointer-events: none; background: var(--scene) right bottom / contain no-repeat; }
+@keyframes petals { to { transform: translateY(680px); } }
+@media (prefers-reduced-motion: reduce) { body::before { animation: none; } }
+
+/* ---------- small flowers ---------- */
+.flower0 { --flower: url(bloom-classic-red.webp); } .flower1 { --flower: url(bloom-classic-pink.webp); } .flower2 { --flower: url(bloom-classic-blush.webp); } .flower3 { --flower: url(bloom-classic-peach.webp); } .flower4 { --flower: url(bloom-classic-cream.webp); } .flower5 { --flower: url(bloom-classic-bud-red.webp); }
+.flower6 { --flower: url(bloom-classic-bud-pink.webp); } .flower7 { --flower: url(bloom-classic-bud-peach.webp); } .flower8 { --flower: url(bloom-rose-heart.webp); } .flower9 { --flower: url(bloom-daisy.webp); } .flower10 { --flower: url(bloom-forget.webp); } .flower11 { --flower: url(rose-mini.webp); }
+
+/* ---------- buttons and fields ---------- */
+.btn, .chip, select { display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 1px solid var(--line); border-radius: 99px; background: color-mix(in srgb, var(--panel) 60%, transparent); font: 500 17px/1.2 var(--serif); white-space: nowrap; cursor: pointer; transition: background .25s, color .25s, border-color .25s; }
+.btn { flex: none; min-height: 42px; padding: 0 20px 1px; border-color: color-mix(in srgb, var(--wine) 60%, transparent); color: var(--wine); font-size: 18px; }
+.btn::before { content: ''; flex: none; width: 20px; height: 20px; margin-left: -5px; background: var(--bud) center / contain no-repeat; }
+.btn.primary { background: var(--button); border-color: transparent; color: var(--on-wine); box-shadow: 0 8px 18px -10px var(--button); } .btn.primary::before { background-image: var(--mini-pale); }
+.btn:disabled { opacity: .55; cursor: default; }
+@media (hover: hover) { .btn:not(:disabled):hover { background: color-mix(in srgb, var(--wine) 18%, var(--panel)); } .btn.primary:not(:disabled):hover { background: color-mix(in srgb, var(--button) 88%, var(--ink)); } .chip:hover, select:hover { border-color: var(--wine); } }
+.chip { min-height: 38px; padding: 0 16px 1px; } .chip:has(:checked) { background: var(--button); border-color: transparent; color: var(--on-wine); } .chip input { position: absolute; opacity: 0; pointer-events: none; } .chip:has(:focus-visible) { outline: 2px solid var(--wine); outline-offset: 3px; }
+select { appearance: none; color: inherit; min-height: 42px; padding: 0 34px 1px 17px; background: linear-gradient(45deg, transparent 50%, currentColor 50%) right 19px center / 5px 5px no-repeat, linear-gradient(-45deg, transparent 50%, currentColor 50%) right 14px center / 5px 5px no-repeat, color-mix(in srgb, var(--panel) 60%, transparent); } select option { background: var(--panel); color: var(--ink); }
+.link { display: inline-flex; align-items: center; min-height: 38px; color: var(--wine); font: 500 17px/1.2 var(--serif); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--rose) 55%, transparent); text-underline-offset: 5px; }
+.arrow, .icon { position: relative; flex: none; width: 42px; height: 42px; border: 1px solid var(--line); border-radius: 50%; background: color-mix(in srgb, var(--panel) 60%, transparent); display: grid; place-items: center; transition: background .25s, color .25s; } .arrow svg { width: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.arrow::after { content: ''; position: absolute; right: -5px; bottom: -5px; width: 19px; height: 19px; background: var(--flower) center / contain no-repeat; } @media (hover: hover) { .arrow:hover, .icon:hover { background: var(--wine); color: var(--on-wine); } }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.field label, legend { display: block; margin-bottom: 3px; padding: 0; font-size: 13.5px; color: var(--soft); } .field > small { display: block; margin-top: 4px; } .star { color: var(--star); } .signin .field, dialog .field { margin: 12px 0; }
+input:not([type='checkbox'], [type='radio'], [type='file']), textarea { width: 100%; min-height: 42px; padding: 4px 2px; border: 0; border-bottom: 1px solid var(--soft); border-radius: 0; background: transparent; color: var(--ink); font: 400 16px/1.5 var(--sans); } input:not([type='checkbox'], [type='radio'], [type='file']):focus, textarea:focus { outline: 0; border-color: var(--wine); box-shadow: 0 1px 0 var(--wine); } ::placeholder { color: color-mix(in srgb, var(--soft) 60%, transparent); }
+input.code { font-family: ui-monospace, monospace; letter-spacing: .04em; text-transform: uppercase; }
+
+/* ---------- top bar ---------- */
+#header { position: relative; z-index: 4; flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 24px; padding: calc(8px + env(safe-area-inset-top)) var(--side) 8px; background: color-mix(in srgb, var(--panel) 55%, var(--paper)); }
+#header::after { content: ''; position: absolute; inset: calc(100% - 8px) 0 auto; height: var(--garland-h); pointer-events: none; background: var(--garland) center 0 / var(--garland-w) var(--garland-h) repeat-x; }
+#nav, .tail { min-width: max-content; } #nav { display: flex; gap: clamp(12px, 1.8vw, 28px); } #nav a { position: relative; min-height: 42px; display: flex; align-items: center; } #nav [aria-current] { color: var(--wine); font-weight: 500; } #nav [aria-current]::after { content: ''; position: absolute; left: calc(50% - 10px); bottom: -6px; width: 20px; height: 17px; background: var(--here) center / contain no-repeat; }
+#name { min-width: 0; overflow: hidden; text-overflow: ellipsis; font: italic 500 clamp(26px, 2.7vw, 38px)/1.2 var(--serif); white-space: nowrap; } #name::before, #name::after { content: ''; display: inline-block; width: 28px; height: 24px; margin: 0 8px; vertical-align: -1px; background: var(--mini) center / contain no-repeat; }
+.tail { display: flex; justify-content: flex-end; align-items: center; gap: 22px; } .tail > button { min-height: 42px; }
+.on-phone { display: none; }
+#offline { flex: none; padding: 26px var(--side) 6px; text-align: center; font-size: 14px; background: var(--panel); }
+main { flex: 1; min-height: 0; overflow: hidden auto; } .loading, .empty { padding: 7vh 16px 24px; text-align: center; color: var(--soft); font: italic 400 23px/1.35 var(--serif); }
+.empty::before, .loading::before { content: ''; display: block; width: 150px; height: 150px; margin: 0 auto 14px; background: var(--scene-empty) center / contain no-repeat; }
+.page { display: flex; flex-direction: column; gap: 16px; max-width: 1500px; margin: 0 auto; padding: 38px var(--side) 40px; }
+.top { display: flex; align-items: center; gap: 12px; } .top h1 { margin-right: auto; } .top h1::after, .past h2::after { content: ''; display: inline-block; width: var(--sprig-w); height: 35px; margin-left: 12px; vertical-align: -6px; background: var(--sprig) center / contain no-repeat; } .past h2::after { background-image: var(--sprig-2); }
+.notice { padding: 10px 18px; border-radius: 16px; background: var(--panel); } .line:empty { display: none; }
+
+/* ---------- pop-ups and sign-in ---------- */
+dialog { margin: auto; width: min(580px, calc(100vw - 28px)); max-height: calc(100dvh - 28px); padding: 0 32px 28px; overflow-y: auto; border: 0; background: var(--panel); color: var(--ink); box-shadow: 0 40px 90px -30px #3a0d1acc; } dialog::backdrop { background: var(--veil); backdrop-filter: blur(3px); } dialog p { margin: 10px 0; } dialog h3 { margin: 20px 0 6px; } dialog ul { padding-left: 20px; }
+dialog > header { position: sticky; top: 0; z-index: 2; margin: 0 -32px; padding: 42px 32px 6px; display: flex; justify-content: space-between; align-items: center; background: var(--garland) center 4px / var(--garland-w) var(--garland-h) repeat-x, var(--panel); } dialog header h2 { font-size: 34px; } dialog footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+#ask, .signin { background: var(--corner-tl) 4px 4px / 92px no-repeat, var(--corner-br) right 4px bottom 4px / 92px no-repeat, var(--panel); } #ask { padding-top: 64px; padding-bottom: 52px; font: 400 20px/1.4 var(--serif); }
+.signin { width: min(480px, calc(100vw - 28px)); margin: max(24px, 9vh) auto 40px; padding: 64px 44px; } .signin h1 { font-style: italic; text-align: center; } .signin > p { margin: 12px 0; } .signin .btn { width: 100%; margin-top: 12px; } #say { color: var(--star); min-height: 1.5em; }
+/* Settings fits on the screen without scrolling: names beside the buttons, or above them on a phone. */
+.settings { --names: 150px; display: grid; gap: 11px; margin-top: 8px; } .settings section, .settings .field { display: grid; grid-template-columns: var(--names) 1fr; align-items: start; } .settings h3, .settings label[for] { margin: 0; padding: 10px 12px 0 0; overflow-wrap: anywhere; font: 400 13.5px/1.35 var(--sans); color: var(--soft); } .settings .row { margin: 0; } .settings form { display: flex; align-items: end; gap: 12px; } .settings .field { flex: 1; margin: 0; }
+.settings .looks { flex-wrap: nowrap; } .settings .looks .chip { flex: 1; flex-direction: column; gap: 0; padding: 5px 0; border-radius: 16px; font-size: 16px; } .settings .looks img { width: 34px; height: 30px; object-fit: contain; }
+.settings .fonts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; } .settings .fonts .chip { padding: 0 4px 1px; }
+.big-code { padding: 14px 10px; border-radius: 12px; background: var(--sheet); text-align: center; text-wrap: balance; font: 500 17px/1.6 ui-monospace, monospace; user-select: all; overflow-wrap: anywhere; }
+#toast { position: fixed; z-index: 40; inset: calc(80px + env(safe-area-inset-top)) auto auto 50%; margin: 0; border: 0; transform: translateX(-50%); width: max-content; max-width: 90vw; padding: 11px 22px; border-radius: 24px; background: var(--ink); color: var(--paper); font-size: 14px; opacity: 0; pointer-events: none; transition: opacity .25s; } #toast.show { opacity: 1; } #toast.err { background: #a3122b; color: #fff; }
+
+/* ---------- smaller screens ---------- */
+@media (max-width: 800px) {
+  :root { --bar: calc(58px + env(safe-area-inset-bottom)); }
+  .on-phone { display: inline; } .not-on-phone, .settings form { display: none; }
+  h1 { font-size: 29px; } body { padding-bottom: var(--bar); }
+  #header { grid-template-columns: 1fr auto; } #name { grid-area: 1 / 1; } #name::after { display: none; } #name::before { margin-left: 0; } .tail { gap: 16px; }
+  #nav { position: fixed; z-index: 5; min-width: 0; inset: auto 0 0; height: var(--bar); padding: 6px 6px env(safe-area-inset-bottom); justify-content: space-around; background: color-mix(in srgb, var(--panel) 75%, var(--paper)); } #nav::before { --h: calc(var(--garland-h) * .794); content: ''; position: absolute; inset: calc(7px - var(--h)) 0 auto; height: var(--h); pointer-events: none; background: var(--garland) center 0 / calc(var(--garland-w) * .794) var(--h) repeat-x; } #nav a { padding: 0 5px; white-space: nowrap; } #nav [aria-current]::after { bottom: 0; }
+  body::after { width: 90px; height: 90px; bottom: calc(var(--bar) + 6px); opacity: .9; }
+  .page { padding: 32px 16px 60px; } .top { flex-wrap: wrap; }
+  .signin { padding: 60px 24px; } dialog { padding: 0 20px 24px; } dialog > header { margin: 0 -20px; padding-inline: 20px; }
+  .settings { gap: 9px; margin-top: 0; } .settings section, .settings .field { grid-template-columns: 1fr; gap: 3px; } .settings h3, .settings label[for] { padding-top: 0; } .settings section:has(.btn:only-child) { grid-template-columns: 1fr auto; align-items: center; } .settings .btn { min-height: 40px; padding: 0 12px 1px; font-size: 17px; } .settings section .btn:not(:only-child) { flex: 1 1 0; }
+  .settings .chip { padding: 0 12px 1px; } .settings .fonts .chip { font-size: 14.5px; }
+}
