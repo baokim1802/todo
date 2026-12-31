@@ -44,7 +44,7 @@ export function createClient({ url, publishableKey, storage }) {
       throw signedOut('Your sign-in ended. Please sign in again.');
     }
     const message = data?.msg || data?.message || data?.error_description || data?.error || `The server answered with error ${res.status}.`;
-    throw Object.assign(new Error(message), { status: res.status, reason: data?.error });
+    throw Object.assign(new Error(message), { status: res.status, reason: data?.error, code: data?.code });
   }
 
   async function call(path, options) {

@@ -2,6 +2,7 @@
 import { SHORT_DAY, addDays, daysInMonth, monthKey, monthName, showDay, sinceMonday, today, weekOf, yearOf } from './dates.js';
 import { empty, esc, plural } from './parts.js';
 import * as data from './todo-data.js';
+import { toMinutes } from './todo-list.js';
 import { FILTER, MAX_LETTERS, PERIOD } from './todo-rules.js';
 import { daysInARow, statsOf } from './todo-stats.js';
 
@@ -17,8 +18,8 @@ const ICON = {
   again: 'M3 7a5 5 0 0 1 9-2.500M13 9a5 5 0 0 1-9 2.500M12.500 1.500v3h-3M3.500 14.500v-3h3',
   note: 'M3 2.500h10v11h-10zM5.500 6h5M5.500 9h3.500',
 };
-const icon = (name, cls = '') => `<svg class="${cls}" viewBox="0 0 16 16" aria-hidden="true"><path d="${ICON[name]}"/></svg>`;
-const step = (way, action, label) => `<button class="arrow" data-todo-do="${action}" data-step="${way === 'back' ? -1 : 1}" aria-label="${label}" title="${label}">${icon(way)}</button>`;
+export const icon = (name, cls = '') => `<svg class="${cls}" viewBox="0 0 16 16" aria-hidden="true"><path d="${ICON[name]}"/></svg>`;
+export const step = (way, action, label) => `<button class="arrow" data-todo-do="${action}" data-step="${way === 'back' ? -1 : 1}" aria-label="${label}" title="${label}">${icon(way)}</button>`;
 
 // Each screen gets `at`: { day, month, filter, period, anchor, isPhone, popped, links, switcher }. todo-ui.js explains them.
 
@@ -30,22 +31,31 @@ const shown = (items, { filter }) => (filter === FILTER.ALL ? items : items.filt
 /** One small snack for each to-do. It gets its color when the to-do is done. */
 const snacks = (items, max) => `<span class="snacks" role="img" aria-label="${items.filter((item) => item.isDone).length} of ${items.length} done">${items.slice(0, max).map((item) => `<i class="${item.isDone ? 'got' : ''}"></i>`).join('')}</span>`;
 
-const tint = (category) => (category ? `tint-${category.color}` : '');
-const keyOf = ({ task, day }) => `${task.id}:${day ?? ''}`;
+export const tint = (category) => (category ? `tint-${category.color}` : '');
+export const keyOf = ({ task, day }) => `${task.id}:${day ?? ''}`;
 
-/** One to-do: the box to tick, and its words, which open it. `at.popped` is the one that was ticked just now. */
-function row(item, at, { withDay = false, withCategory = false } = {}) {
+const CLOCK = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
+/** Minutes since midnight as text: 930 -> "3:30 PM" */
+export const showTime = (minutes) => CLOCK.format(Date.UTC(2000, 0, 1, 0, minutes));
+
+/** The box that ticks a to-do or a block. */
+export const tickBox = (item, at) => `<label class="box ${tint(item.category)}" title="${item.category ? esc(item.category.name) : ''}"><input type="checkbox" data-todo-tick data-key="tick:${keyOf(item)}" aria-label="${esc(item.task.text)}" ${item.isDone ? 'checked' : ''}><span class="tick ${at.popped === keyOf(item) ? 'pop' : ''}"></span></label>`;
+
+/** One to-do: the box to tick, and its words, which open it. `at.popped` is the one that was ticked just now. `after` is HTML for the end of the line. */
+export function row(item, at, { withDay = false, withCategory = false, after = '', cls = '' } = {}) {
   const { task, day, isDone, category } = item;
-  const about = [withDay ? showDay(day, yearOf(day) === yearOf(today()) ? { weekday: 'short', ...DAY_AND_MONTH } : SHORT_DAY) : '', task.time ?? ''].filter(Boolean).join(', ');
+  const about = [withDay ? showDay(day, yearOf(day) === yearOf(today()) ? { weekday: 'short', ...DAY_AND_MONTH } : SHORT_DAY) : '', task.time ? showTime(toMinutes(task.time)) : ''].filter(Boolean).join(', ');
   const marks = `${task.repeat ? icon('again', 'mark') : ''}${task.note ? icon('note', 'mark') : ''}`;
-  return `<li class="${isDone ? 'done' : ''} ${about ? 'timed' : ''}" data-id="${task.id}" data-day="${day ?? ''}">
-    <label class="box ${tint(category)}" title="${category ? esc(category.name) : ''}"><input type="checkbox" data-todo-tick data-key="tick:${keyOf(item)}" aria-label="${esc(task.text)}" ${isDone ? 'checked' : ''}><span class="tick ${at.popped === keyOf(item) ? 'pop' : ''}"></span></label>
+  return `<li class="${isDone ? 'done' : ''} ${about ? 'timed' : ''} ${cls}" data-id="${task.id}" data-day="${day ?? ''}">
+    ${tickBox(item, at)}
     <button class="what" data-todo-do="edit" data-key="edit:${keyOf(item)}">${esc(task.text)}${withCategory && category ? `<small class="tag ${tint(category)}">${esc(category.name)}</small>` : ''}</button>
-    ${about || marks ? `<small class="when">${about}${marks}</small>` : ''}</li>`;
+    ${about || marks ? `<small class="when">${about}${marks}</small>` : ''}${after}</li>`;
 }
 const rows = (items, at, options) => `<ul class="todos" data-keep="${options?.keep ?? ''}">${items.map((item) => row(item, at, options)).join('')}</ul>`;
 
-const addForm = (day, label = 'Add a to-do') => `<form class="add" data-todo-form="add" data-day="${day ?? ''}"><input name="text" data-key="add:${day ?? ''}" placeholder="${label}" aria-label="${label}" maxlength="${MAX_LETTERS.TEXT}" autocomplete="off" enterkeyhint="done"></form>`;
+/** With a `block`, which can be empty, the to-do goes into this block or into none, and the filter does not count. */
+const place = (day, block) => `data-day="${day ?? ''}" ${block === undefined ? '' : `data-block="${block}"`}`;
+export const addForm = (day, label = 'Add a to-do', block = undefined) => `<form class="add" data-todo-form="add" ${place(day, block)}><input name="text" data-key="add:${day ?? ''}:${block ?? ''}" placeholder="${label}" aria-label="${label}" maxlength="${MAX_LETTERS.TEXT}" autocomplete="off" enterkeyhint="done"></form>`;
 const isAllDone = (items) => items.length > 0 && items.every((item) => item.isDone);
 const CHEER = '<p class="cheer">All done. Time for a snack!</p>';
 
@@ -64,10 +74,10 @@ function filterField(at) {
 }
 const links = (at) => at.links.map(([href, name]) => `<a class="btn" href="${href}">${name}</a>`).join('');
 
-/** Says how many to-dos from before a day are left. */
-function leftNotice(items) {
+/** Says how many to-dos are left from before a day. */
+export function leftNotice(items, before) {
   if (!items.length) return '';
-  return `<p class="notice left"><span>${plural(items.length, 'to-do')} from before ${items.length === 1 ? 'is' : 'are'} not done yet.</span><button class="link" data-todo-do="move-left">Move ${items.length === 1 ? 'it' : 'them'} to today</button><button class="link" data-todo-do="show-left">Look at ${items.length === 1 ? 'it' : 'them'}</button></p>`;
+  return `<p class="notice left"><span>${plural(items.length, 'to-do')} from before ${items.length === 1 ? 'is' : 'are'} not done yet.</span><button class="link" data-todo-do="move-left" data-before="${before}">Move ${items.length === 1 ? 'it' : 'them'} to today</button><button class="link" data-todo-do="show-left" data-before="${before}">Look at ${items.length === 1 ? 'it' : 'them'}</button></p>`;
 }
 
 /** The seven days of a week as buttons. */
@@ -106,7 +116,7 @@ function wideWeek(at) {
     return `<section class="note ${day === now ? 'now' : ''} ${isAllDone(items) ? 'all-done' : ''}" data-drop="${day}" aria-label="${showDay(day)}">${rows(items, at, { keep: day })}${hasLeft ? `<button class="link" data-todo-do="move-day" data-day="${day}">Move to today</button>` : ''}${day < now ? '' : addForm(day)}</section>`;
   };
   return `<div class="page seven"><div class="top"><h1>${weekTitle(days)}</h1>${filterField(at)}${links(at)}${isThisWeek ? '' : '<button class="btn" data-todo-do="to-today">This week</button>'}${step('back', 'step-week', 'The week before')}${step('next', 'step-week', 'The week after')}</div>
-    ${isThisWeek ? leftNotice(shown(data.todos().leftBefore(days[0]), at)) : ''}${strip(at.day, now, at, WEEK_SNACKS)}<div class="days">${days.map(note).join('')}</div></div>`;
+    ${isThisWeek ? leftNotice(shown(data.todos().leftBefore(days[0]), at), days[0]) : ''}${strip(at.day, now, at, WEEK_SNACKS)}<div class="days">${days.map(note).join('')}</div></div>`;
 }
 
 /** A phone shows one day, with the week on top. */
@@ -119,12 +129,12 @@ function oneDay(at) {
   return `<div class="page one-day"><div class="top"><h1>${showDay(day, { weekday: 'short', month: 'long', day: 'numeric' })}</h1>${day === now ? '' : '<button class="link" data-todo-do="to-today">Today</button>'}${step('back', 'step-week', 'The week before')}${step('next', 'step-week', 'The week after')}</div>
     <div class="tools-row">${filterField(at)}${links(at)}</div>${strip(day, day, at, FEW_SNACKS)}
     ${daySheet(day, items, at)}
-    ${left.length ? `<section class="note"><header><h3>Left from before</h3></header>${rows(left, at, { withDay: true })}<button class="link" data-todo-do="move-left">Move all to today</button></section>` : ''}
+    ${left.length ? `<section class="note"><header><h3>Left from before</h3></header>${rows(left, at, { withDay: true })}<button class="link" data-todo-do="move-left" data-before="${now}">Move all to today</button></section>` : ''}
     <section class="note" data-drop="${next}"><header><h3>${nameOf(next, showDay(next, { weekday: 'long' }))}</h3><small>${showDay(next, { weekday: 'short', ...DAY_AND_MONTH })}</small></header>${rows(shown(data.todos().on(next), at), at)}${addForm(next)}</section>
     ${quick(day, 'Add a to-do')}</div>`;
 }
 /** The field at the bottom of a phone, always in reach. */
-const quick = (day, label) => `<form class="quick" data-todo-form="add" data-day="${day ?? ''}"><input name="text" data-key="quick" placeholder="${label}" aria-label="${label}" maxlength="${MAX_LETTERS.TEXT}" autocomplete="off" enterkeyhint="done"><button class="btn primary">Add</button></form>`;
+export const quick = (day, label, block = undefined) => `<form class="quick" data-todo-form="add" ${place(day, block)}><input name="text" data-key="quick" placeholder="${label}" aria-label="${label}" maxlength="${MAX_LETTERS.TEXT}" autocomplete="off" enterkeyhint="done"><button class="btn primary">Add</button></form>`;
 
 /** The large sheet with the to-dos of one day. */
 const daySheet = (day, items, at) => `<section class="day-sheet ${isAllDone(items) ? 'all-done' : ''}" data-drop="${day}"><header><h2>${nameOf(day, showDay(day, { weekday: 'long' }))}</h2>${snacks(items, MAX_SNACKS)}</header>${rows(items, at, { withCategory: true })}${addForm(day)}${isAllDone(items) ? CHEER : ''}</section>`;
@@ -161,8 +171,8 @@ export function someday(at) {
     ${at.isPhone ? quick(null, 'Add something for someday') : ''}</div>`;
 }
 
-/** The to-dos from before this week, in a pop-up. */
-export const left = (at) => rows(shown(data.todos().leftBefore(weekOf(today())[0]), at), at, { withDay: true, withCategory: true });
+/** The to-dos that are left from before a day, in a pop-up. */
+export const left = (at, { before }) => rows(shown(data.todos().leftBefore(before), at), at, { withDay: true, withCategory: true });
 
 // ---------- statistics ----------
 
@@ -186,6 +196,11 @@ function barChart(bars, period) {
   }).join('')}</ol>`;
 }
 const line = (name, { planned, done }) => `<li><span class="name">${name}</span><span class="track" aria-hidden="true"><i style="width: ${percent(done, planned)}%"></i></span><small>${done} of ${planned}</small></li>`;
+/** Minutes as text: 80 -> "1 h 20 min" */
+export function showLength(minutes) {
+  const [hours, rest] = [Math.floor(minutes / 60), minutes % 60];
+  return [hours ? `${hours} h` : '', rest || !hours ? `${rest} min` : ''].filter(Boolean).join(' ');
+}
 const tile = (number, name, about = '') => `<div class="tile"><b>${number}</b><span>${name}</span>${about ? `<small>${about}</small>` : ''}</div>`;
 
 export function stats(at) {
@@ -195,11 +210,15 @@ export function stats(at) {
   const numbers = statsOf(list, period, at.period === PERIOD.ALL ? now : at.anchor, now, (item) => shown([item], at).length > 0);
   const inARow = daysInARow(list, now);
   const card = (title, inner) => `<section class="card"><h2>${title}</h2>${inner}</section>`;
+  const names = Map.groupBy(numbers.pomodoros, ({ key }) => list.nameOf(key) || 'Something else');
+  const longest = Math.max(...numbers.pomodoros.map((one) => one.minutes));
+  const focus = [...names].map(([name, own]) => { const [count, minutes] = ['count', 'minutes'].map((what) => own.reduce((sum, one) => sum + one[what], 0)); return `<li><span class="name">${esc(name)}</span><span class="track" aria-hidden="true"><i style="width: ${percent(minutes, longest)}%"></i></span><small title="${plural(count, 'Pomodoro')}">${showLength(minutes)}</small></li>`; });
+  const blocks = `${numbers.blocks.length ? card('Time blocks', `<ul class="lines">${numbers.blocks.map(({ key, ...count }) => line(esc(key.text), count)).join('')}</ul>`) : ''}${focus.length ? card('Pomodoros', `<ul class="lines">${focus.join('')}</ul>`) : ''}`;
   return `<div class="page stats-page"><div class="top"><h1>${periodTitle(period, at.anchor)}</h1>${filterField(at)}
       <div class="periods" role="group" aria-label="How long">${Object.values(PERIOD).map((one) => `<button data-todo-do="period" data-period="${one}" aria-pressed="${one === period}">${PERIOD_NAME[one]}</button>`).join('')}</div>
       ${period === PERIOD.ALL ? '' : `${step('back', 'step-period', 'Before')}${step('next', 'step-period', 'After')}`}</div>
     ${numbers.planned ? `<div class="tiles">${tile(numbers.done, 'done', `of ${numbers.planned} planned, ${percent(numbers.done, numbers.planned)}%`)}${tile(inARow, inARow === 1 ? 'day in a row' : 'days in a row', 'with something done, up to now')}${tile(numbers.fullDays, numbers.fullDays === 1 ? 'full day' : 'full days', 'with everything done')}${tile(numbers.bestWeekday === null ? '–' : WEEKDAYS[numbers.bestWeekday], numbers.bestWeekday === null ? 'no best day yet' : 'is your best day', 'the day with the most done')}</div>
     ${card('Done', `${barChart(numbers.bars, period)}<p class="key"><span class="k-done">done</span><span class="k-planned">planned</span></p>`)}
     <div class="cards">${card('Categories', `<ul class="lines">${numbers.categories.map(({ key, ...count }) => line(`<i class="dot ${tint(key)}"></i>${key ? esc(key.name) : 'No category'}`, count)).join('')}</ul>${list.categories.length ? '' : '<button class="link" data-todo-do="categories">Make categories</button>'}`)}
-      ${numbers.repeating.length ? card('What repeats', `<ul class="lines">${numbers.repeating.map(({ key, ...count }) => line(esc(key.text), count)).join('')}</ul>`) : ''}</div>` : empty('Nothing here yet. Tick off a to-do, and it is counted.')}</div>`;
+      ${numbers.repeating.length ? card('What repeats', `<ul class="lines">${numbers.repeating.map(({ key, ...count }) => line(esc(key.text), count)).join('')}</ul>`) : ''}</div>` : blocks ? '' : empty('Nothing here yet. Tick off a to-do, and it is counted.')}${blocks ? `<div class="cards">${blocks}</div>` : ''}</div>`;
 }

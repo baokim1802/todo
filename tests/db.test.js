@@ -57,6 +57,34 @@ test('a day of a repeating to-do has one mark', async () => {
   await assert.rejects(me.insert(TABLE.MARKS, mark), refused(HTTP.CONFLICT));
 });
 
+const newBlock = (values) => newTask({ text: 'Study', time: '15:30', minutes: 90, ...values });
+test('a time block needs a day and a time, and is not inside another block', async () => {
+  const [me] = people;
+  const { id } = await me.insert(TABLE.TASKS, newBlock());
+  assert.equal((await me.insert(TABLE.TASKS, newTask({ block_id: id }))).block_id, id);
+  for (const wrong of [{ day: null }, { time: null }, { minutes: 1441 }, { minutes: -1 }, { block_id: id }]) await assert.rejects(me.insert(TABLE.TASKS, newBlock(wrong)), refused(HTTP.BAD_REQUEST), JSON.stringify(wrong));
+});
+test('blocks and Pomodoros belong to one person', async () => {
+  const [me, other] = people;
+  const { id } = await me.insert(TABLE.TASKS, newBlock({ repeat: REPEAT.DAY }));
+  await assert.rejects(other.insert(TABLE.TASKS, newTask({ block_id: id })), refused(HTTP.CONFLICT));
+  const pomodoro = { id: randomUUID(), day: '2026-12-30', minutes: 25, block_id: id, task_id: null };
+  await assert.rejects(other.insert(TABLE.POMODOROS, pomodoro), refused(HTTP.CONFLICT));
+  await me.insert(TABLE.POMODOROS, pomodoro);
+  await assert.rejects(me.insert(TABLE.POMODOROS, pomodoro), refused(HTTP.CONFLICT), 'one Pomodoro is saved once');
+  assert.deepEqual(await other.select(TABLE.POMODOROS, 'order=id'), []);
+});
+test('one day of a repeating block can have its own time', async () => {
+  const [me] = people;
+  const { id } = await me.insert(TABLE.TASKS, newBlock({ repeat: REPEAT.DAY }));
+  const mark = await me.insert(TABLE.MARKS, { task_id: id, day: '2026-12-30', state: STATE.OPEN, time: '16:00', minutes: 60 });
+  assert.deepEqual([mark.time, mark.minutes], ['16:00', 60]);
+});
+test('the database says when a column is missing, so the app can wait', async () => {
+  const [me] = people;
+  await assert.rejects(me.insert(TABLE.TASKS, newTask({ not_there: 1 })), (err) => err.code === 'PGRST204');
+});
+
 // ---------- adding from an iPhone shortcut ----------
 
 const KEY = 'a-key-for-the-tests';

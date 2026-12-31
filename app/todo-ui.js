@@ -1,15 +1,17 @@
 // Shows the to-dos and does what their buttons say. The to-do app and the diary both use it.
 // An element with data-todo="week" shows the week, and draw() fills it. todo-rules.js has the names of the screens.
-import { addDays, addMonths, isDay, monthKey, today, weekOf } from './dates.js';
+import { addDays, addMonths, isDay, monthKey, today } from './dates.js';
 import { ask, closeSheet, esc, field, openSheet, plural } from './parts.js';
 import * as data from './todo-data.js';
 import { stepPeriod } from './todo-stats.js';
 import { COLOR, FILTER, MAX_LETTERS, PERIOD, REPEAT_LABEL } from './todo-rules.js';
-import * as views from './todo-views.js';
+import * as ownViews from './todo-views.js';
 
 const SYNC_MS = 60_000; // looks for changes of other devices while the app is on the screen
 const POP_MS = 400; // as long as the animation in todo.css
 const PHONE = matchMedia('(max-width: 800px)');
+
+const views = { ...ownViews };
 
 const at = {
   chosen: null, // the day you chose, or null for today, so the app goes on to the next day by itself
@@ -62,13 +64,14 @@ function pop(key) {
 }
 
 /** Shows a change at once, and waits until it is kept on this device. */
-async function doing(change) {
+export async function doing(change) {
   draw();
   await change;
   draw();
 }
 
-const itemOf = (el) => { const { id, day } = el.closest('[data-id]').dataset; return data.todos().find(id, day || null); };
+/** The to-do or block that a part of the page is about. */
+export const itemOf = (el) => { const { id, day } = el.closest('[data-id]').dataset; return data.todos().find(id, day || null); };
 const isShown = ({ category }) => at.filter === FILTER.ALL || (category?.id ?? FILTER.NONE) === at.filter;
 const left = (before) => data.todos().leftBefore(before).filter(isShown);
 const moveToToday = (items) => Promise.all(items.map((item) => data.moveTo(item, today())));
@@ -78,16 +81,34 @@ const moveToToday = (items) => Promise.all(items.map((item) => data.moveTo(item,
 const chips = (name, options, chosen) => `<div class="row">${options.map(([value, label, cls = '']) => `<label class="chip ${cls}"><input type="radio" name="${name}" value="${value}" ${value === chosen ? 'checked' : ''}>${label}</label>`).join('')}</div>`;
 const NEW = 'new'; // the choice that makes a category while you edit a to-do
 
+export const categoryField = (category) => `<fieldset><legend>Category</legend>${chips('category', [['', 'None'], ...data.todos().categories.map((one) => [one.id, `<i class="dot tint-${one.color}"></i>${esc(one.name)}`]), [NEW, 'New…']], category?.id ?? '')}
+      <input name="new-category" maxlength="${MAX_LETTERS.CATEGORY}" placeholder="Name of the new category" aria-label="Name of the new category" autocomplete="off"></fieldset>`;
+/** The id of the chosen category, or null. A new one is made first. */
+export async function chosenCategory(values) {
+  const chosen = values.get('category') || null;
+  if (chosen !== NEW) return chosen;
+  const name = clean(values.get('new-category'));
+  if (!name) throw new Error('Write the name of the new category first.');
+  return data.addCategory(name, nextColor());
+}
+export const repeatField = (repeat) => `<fieldset><legend>Repeat</legend>${chips('repeat', [['', 'Never'], ...Object.entries(REPEAT_LABEL)], repeat ?? '')}</fieldset>`;
+export const noteField = (note) => field('Note', 'note', { value: note, attrs: `maxlength="${MAX_LETTERS.NOTE}" autocomplete="off"` });
+/** The choice of a time block, when the day has some. */
+function blockField({ day, block }) {
+  const blocks = day ? data.todos().blocks(day).filter((one) => one.end > one.start) : [];
+  if (!blocks.length) return '';
+  return `<div class="field"><label for="f-block">Time block</label><select id="f-block" name="block"><option value="">Any time</option>${blocks.map(({ task }) => `<option value="${task.id}" ${task.id === block ? 'selected' : ''}>${esc(task.text)}</option>`).join('')}</select></div>`;
+}
+
 function editSheet(item) {
   const { task, day, isDone, category } = item;
-  const { categories } = data.todos();
   openSheet('Edit', `<form class="edit-todo" data-todo-form="save" data-id="${task.id}" data-day="${day ?? ''}">
     ${field('To-do', 'text', { value: task.text, required: true, attrs: `maxlength="${MAX_LETTERS.TEXT}" autocomplete="off"` })}
     <div class="pair">${field('Day', 'day', { type: 'date', value: day ?? '', hint: 'Empty means someday' })}${field('Time', 'time', { type: 'time', value: task.time ?? '' })}</div>
-    <fieldset><legend>Category</legend>${chips('category', [['', 'None'], ...categories.map((one) => [one.id, `<i class="dot tint-${one.color}"></i>${esc(one.name)}`]), [NEW, 'New…']], category?.id ?? '')}
-      <input name="new-category" maxlength="${MAX_LETTERS.CATEGORY}" placeholder="Name of the new category" aria-label="Name of the new category" autocomplete="off"></fieldset>
-    <fieldset><legend>Repeat</legend>${chips('repeat', [['', 'Never'], ...Object.entries(REPEAT_LABEL)], task.repeat ?? '')}</fieldset>
-    ${field('Note', 'note', { value: task.note, attrs: `maxlength="${MAX_LETTERS.NOTE}" autocomplete="off"` })}
+    ${blockField(item)}
+    ${categoryField(category)}
+    ${repeatField(task.repeat)}
+    ${noteField(task.note)}
     ${task.repeat ? '<p><small>The words, the time and the category change on all of its days. A new day moves only this one.</small></p>' : ''}
     <footer><button type="button" class="btn" data-todo-do="delete">Delete</button><button type="button" class="btn" data-todo-do="toggle">${isDone ? 'Not done' : 'Done'}</button><button class="btn primary">Save</button></footer></form>`);
 }
@@ -124,13 +145,14 @@ const actions = {
   'delete-later'(el) { const item = itemOf(el); closeSheet(); return doing(data.remove(item, true)); },
   pick({ dataset }) { look({ day: dataset.day }); draw(); },
   'to-today'() { at.chosen = null; at.month = monthKey(today()); draw(); },
+  'step-day'({ dataset }) { look({ day: addDays(at.day, Number(dataset.step)) }); draw(); },
   'step-week'({ dataset }) { look({ day: addDays(at.day, 7 * dataset.step) }); draw(); },
   'step-month'({ dataset }) { at.month = addMonths(at.month, Number(dataset.step)); draw(); },
   'step-period'({ dataset }) { at.anchor = stepPeriod(at.period, at.anchor, Number(dataset.step)); draw(); },
   period({ dataset }) { at.period = dataset.period; at.anchor = today(); draw(); },
   'move-day': ({ dataset }) => doing(moveToToday(data.todos().on(dataset.day).filter((item) => isShown(item) && !item.isDone && !item.task.repeat))),
-  'move-left': () => doing(moveToToday(left(at.isPhone ? today() : weekOf(today())[0]))),
-  'show-left'() { openSheet('Left from before', '<div data-todo="left"></div>'); draw(); },
+  'move-left': ({ dataset }) => doing(moveToToday(left(dataset.before))),
+  'show-left'({ dataset }) { openSheet('Left from before', `<div data-todo="left" data-before="${dataset.before}"></div>`); draw(); },
   categories: categoriesSheet,
   'edit-category': ({ dataset }) => categorySheet(categoryOf(dataset.category)),
   async 'delete-category'(el) {
@@ -141,13 +163,15 @@ const actions = {
   },
 };
 
-const clean = (text) => text.normalize('NFC').trim();
+export const clean = (text) => text.normalize('NFC').trim();
 const forms = {
   async add(values, form) {
     const text = clean(values.get('text'));
     if (!text) return;
     form.reset();
-    await doing(data.add(text, form.dataset.day || null, [FILTER.ALL, FILTER.NONE].includes(at.filter) ? null : at.filter));
+    const { day, block } = form.dataset;
+    const isFiltered = block === undefined && ![FILTER.ALL, FILTER.NONE].includes(at.filter);
+    await doing(data.add(text, day || null, isFiltered ? at.filter : null, block || null));
   },
   async save(values, form) {
     const item = itemOf(form);
@@ -155,14 +179,10 @@ const forms = {
     const [text, day, repeat] = [clean(values.get('text')), values.get('day') || null, values.get('repeat') || null];
     if (!text) throw new Error('Write what there is to do first.');
     if (repeat && !day) throw new Error('A to-do that repeats needs a day to start on.');
-    let category = values.get('category') || null;
-    if (category === NEW) {
-      const name = clean(values.get('new-category'));
-      if (!name) throw new Error('Write the name of the new category first.');
-      category = await data.addCategory(name, nextColor());
-    }
+    const category = await chosenCategory(values);
+    const block = values.has('block') ? { block_id: values.get('block') || null } : {};
     closeSheet();
-    await doing(data.save(item, { text, note: clean(values.get('note')), time: values.get('time') || null, category_id: category, day, repeat }));
+    await doing(data.save(item, { text, note: clean(values.get('note')), time: values.get('time') || null, category_id: category, ...block, day, repeat }));
   },
   async 'save-category'(values, form) {
     const name = clean(values.get('name'));
@@ -226,7 +246,8 @@ async function endDrag(isKept) {
   const [above, below] = [row.previousElementSibling, row.nextElementSibling].map((el) => (isInList && el ? itemOf(el) : null));
   document.querySelectorAll('[data-todo]').forEach((host) => drawn.delete(host)); // the rows were moved by hand
   if (!isKept || !target || !item || (!isInList && day === item.day)) return draw();
-  await doing(isInList ? data.place(item, day, above, below) : data.moveTo(item, day));
+  const block = target.dataset.block === undefined ? undefined : target.dataset.block || null;
+  await doing(isInList ? data.place(item, day, above, below, block) : data.moveTo(item, day, block));
 }
 
 // ---------- starting ----------
@@ -243,7 +264,7 @@ function listen() {
     const name = e.target.dataset.todoForm;
     if (!name) return;
     e.preventDefault();
-    try { await forms[name](new FormData(e.target), e.target); } catch (err) { problem(err); }
+    try { await forms[name](new FormData(e.target), e.target, e.submitter); } catch (err) { problem(err); }
   });
   document.addEventListener('change', (e) => {
     const { target } = e;
@@ -275,11 +296,14 @@ function listen() {
 
 /**
  * Opens the to-dos and keeps them in step. `client` is the signed-in database and `name` the name of the copies on this device.
- * `links` and `switcher` add buttons (see `at`), `changed` runs after something new came, and `report` shows a problem.
+ * `links` and `switcher` add buttons (see `at`), `more` adds { views, actions, forms } that only one app has, `changed` runs after something new came, and `report` shows a problem.
  */
-export async function start({ client, name, links = [], switcher = () => '', changed = () => {}, report }) {
+export async function start({ client, name, links = [], switcher = () => '', more = {}, changed = () => {}, report }) {
   problem = report;
   Object.assign(at, { links, switcher });
+  Object.assign(views, more.views);
+  Object.assign(actions, more.actions);
+  Object.assign(forms, more.forms);
   data.reportTo(report);
   await data.open({ client, name, changed() { draw(); changed(); } });
   listen();

@@ -3,6 +3,16 @@ import { daysInMonth, monthOf, sinceMonday, weekdayOf, yearOf } from './dates.js
 import { REPEAT, STATE } from './todo-rules.js';
 
 const WORK_DAYS = 5;
+const HOUR = 60;
+/** The end of a day, in minutes. */
+export const MIDNIGHT = 24 * HOUR;
+/** "15:30" -> 930 */
+export const toMinutes = (time) => { const [hours, minutes] = time.split(':').map(Number); return hours * HOUR + minutes; };
+/** 930 -> "15:30" */
+export const toTime = (minutes) => [Math.floor(minutes / HOUR), minutes % HOUR].map((n) => String(n).padStart(2, '0')).join(':');
+/** A time block is a row that has a length. It can be 0, for a moment like "Wake up". */
+export const isBlock = (task) => Number.isInteger(task.minutes);
+
 const dateOf = (day) => Number(day.slice(8));
 
 /** True on the same date of a month. In a shorter month the 31st becomes the last day. */
@@ -22,33 +32,59 @@ export const markKey = (id, day) => `${id}:${day}`;
 export const byPosition = (a, b) => a.position - b.position || a.id.localeCompare(b.id);
 
 /**
- * Sorts the to-dos by day. `tasks`, `marks` and `categories` are the rows of the database.
- * An item is one to-do on one day: { task, day, isDone, category }. `day` is null for someday.
+ * Sorts the to-dos by day. `tasks`, `marks`, `categories` and `pomodoros` are the rows of the database.
+ * An item is one to-do on one day: { task, day, isDone, category, block }. `day` is null for someday, and `block` is the id of its block or null.
+ * An item of a time block is { task, day, isDone, category, start, end, own }. `start` and `end` are minutes since midnight,
+ * and `own` is the time that is saved for this day: { time, minutes }.
  */
-export function createList(tasks, marks, categories) {
+export function createList(tasks, marks, categories, pomodoros = []) {
   const known = new Map(categories.filter((one) => !one.is_deleted).map((one) => [one.id, one]));
-  const states = new Map(marks.map((mark) => [markKey(mark.task_id, mark.day), mark.state]));
+  const markOf = new Map(marks.map((mark) => [markKey(mark.task_id, mark.day), mark]));
+  const stateOf = (task, day) => markOf.get(markKey(task.id, day))?.state;
   const here = tasks.filter((task) => !task.is_deleted).sort(byPosition);
   const repeating = here.filter((task) => task.repeat);
   const single = here.filter((task) => !task.repeat);
   const byDay = Map.groupBy(single, (task) => task.day);
 
-  const toItem = (task, day) => ({ task, day, isDone: task.repeat ? states.get(markKey(task.id, day)) === STATE.DONE : Boolean(task.done_on), category: known.get(task.category_id) ?? null });
-  const isOn = (task, day) => comesOn(task, day) && states.get(markKey(task.id, day)) !== STATE.SKIPPED;
+  const byId = new Map(here.map((task) => [task.id, task]));
+  const pomodorosByDay = Map.groupBy(pomodoros, (one) => one.day);
+
+  const isOn = (task, day) => (task.repeat ? comesOn(task, day) && stateOf(task, day) !== STATE.SKIPPED : task.day === day);
+  /** The block of a to-do. A block that is not on this day any more does not count. */
+  function blockOf(task, day) {
+    const block = byId.get(task.block_id);
+    return block && isBlock(block) && isOn(block, day) ? block.id : null;
+  }
+  function timesOf(task, day) {
+    const { time, minutes } = task.repeat ? markOf.get(markKey(task.id, day)) ?? {} : task;
+    const start = toMinutes(time ?? task.time);
+    return { start, end: start + (minutes ?? task.minutes), own: { time: time ?? null, minutes: minutes ?? null } };
+  }
+  const toItem = (task, day) => ({
+    task, day, isDone: task.repeat ? stateOf(task, day) === STATE.DONE : Boolean(task.done_on), category: known.get(task.category_id) ?? null,
+    ...(isBlock(task) ? timesOf(task, day) : { block: blockOf(task, day) }),
+  });
+  const allOn = (day) => [...(byDay.get(day) ?? []), ...repeating.filter((task) => isOn(task, day))];
 
   return {
     categories: [...known.values()].sort(byPosition),
     repeating,
-    on: (day) => [...(byDay.get(day) ?? []), ...repeating.filter((task) => isOn(task, day))].sort(byPosition).map((task) => toItem(task, day)),
+    /** The to-dos of a day, without its time blocks. */
+    on: (day) => allOn(day).filter((task) => !isBlock(task)).sort(byPosition).map((task) => toItem(task, day)),
+    /** The time blocks of a day, the earliest first. */
+    blocks: (day) => allOn(day).filter(isBlock).map((task) => toItem(task, day)).sort((a, b) => a.start - b.start || a.end - b.end || byPosition(a.task, b.task)),
+    /** The Pomodoros that were finished on a day. */
+    pomodoros: (day) => pomodorosByDay.get(day) ?? [],
     someday: () => (byDay.get(null) ?? []).map((task) => toItem(task, null)),
     /** The single to-dos from before a day that are not done, oldest first. */
-    leftBefore: (day) => single.filter((task) => task.day && task.day < day && !task.done_on).sort((a, b) => a.day.localeCompare(b.day) || byPosition(a, b)).map((task) => toItem(task, task.day)),
+    leftBefore: (day) => single.filter((task) => task.day && task.day < day && !task.done_on && !isBlock(task)).sort((a, b) => a.day.localeCompare(b.day) || byPosition(a, b)).map((task) => toItem(task, task.day)),
     /** One to-do on one day, or null when it is not there any more. */
     find(id, day) {
-      const task = here.find((one) => one.id === id);
-      if (!task) return null;
-      return (task.repeat ? isOn(task, day) : task.day === day) ? toItem(task, day) : null;
+      const task = byId.get(id);
+      return task && isOn(task, day) ? toItem(task, day) : null;
     },
+    /** The name of a to-do or block, or an empty text when it was deleted. */
+    nameOf: (id) => byId.get(id)?.text ?? '',
     /** The first day that has a to-do, or null. */
     firstDay: () => here.map((task) => task.day ?? task.done_on).filter(Boolean).sort()[0] ?? null,
   };

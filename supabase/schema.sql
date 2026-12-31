@@ -1,7 +1,7 @@
 -- To-do: the tables, in Supabase (Postgres).
 --
 -- Paste this whole file into Supabase → SQL Editor → New query → Run.
--- It is safe to run again: tables are only created if missing, and policies are replaced.
+-- It is safe to run again: tables and columns are only added if missing, and policies are replaced.
 -- It never removes your data. Every name starts with todo, so it can share a project with other apps.
 --
 -- Your to-dos are stored as normal text. Row Level Security (RLS) lets each signed-in person see and
@@ -45,6 +45,16 @@ create table if not exists public.todo_tasks (
 );
 create index if not exists todo_tasks_changed on public.todo_tasks (user_id, updated_at);
 
+-- A time block of the day, like "Study, 15:30, 90 minutes", is a row here too. It has "minutes"; a to-do has none.
+alter table public.todo_tasks add column if not exists minutes   int;                            -- 0: a moment, like "Wake up"
+alter table public.todo_tasks add column if not exists has_timer boolean not null default false; -- the Pomodoro timer runs in this block
+alter table public.todo_tasks add column if not exists is_fixed  boolean not null default false; -- stays at its time when the day runs late
+alter table public.todo_tasks add column if not exists block_id  uuid;                           -- the block that a to-do is in
+alter table public.todo_tasks drop constraint if exists todo_tasks_minutes;
+alter table public.todo_tasks add  constraint todo_tasks_minutes check (minutes is null or (minutes between 0 and 1440 and day is not null and time is not null and block_id is null));
+alter table public.todo_tasks drop constraint if exists todo_tasks_block;
+alter table public.todo_tasks add  constraint todo_tasks_block foreign key (user_id, block_id) references public.todo_tasks (user_id, id);
+
 -- What happened to a repeating to-do on one of its days.
 create table if not exists public.todo_marks (
   user_id    uuid not null default auth.uid() references auth.users on delete cascade,
@@ -56,6 +66,23 @@ create table if not exists public.todo_marks (
   foreign key (user_id, task_id) references public.todo_tasks (user_id, id) on delete cascade
 );
 create index if not exists todo_marks_changed on public.todo_marks (user_id, updated_at);
+-- A repeating block can have another time on one day. Empty: its usual time.
+alter table public.todo_marks add column if not exists time    text check (time ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$');
+alter table public.todo_marks add column if not exists minutes int  check (minutes between 0 and 1440);
+
+-- One row for each Pomodoro that was finished.
+create table if not exists public.todo_pomodoros (
+  id         uuid primary key,
+  user_id    uuid not null default auth.uid() references auth.users on delete cascade,
+  day        date not null,
+  minutes    int not null check (minutes between 1 and 1440),
+  block_id   uuid,                    -- the block it was in
+  task_id    uuid,                    -- the to-do it was for
+  updated_at timestamptz not null default clock_timestamp(),
+  foreign key (user_id, block_id) references public.todo_tasks (user_id, id),
+  foreign key (user_id, task_id) references public.todo_tasks (user_id, id)
+);
+create index if not exists todo_pomodoros_changed on public.todo_pomodoros (user_id, updated_at);
 
 -- The key that lets an iPhone shortcut add to-dos without a sign-in. Only its hash is stored, so nobody can read the key here.
 create table if not exists public.todo_keys (
@@ -80,7 +107,7 @@ revoke all on function public.todo_touch() from public, anon, authenticated;
 do $$
 declare t text;
 begin
-  foreach t in array array['todo_categories', 'todo_tasks', 'todo_marks', 'todo_keys'] loop
+  foreach t in array array['todo_categories', 'todo_tasks', 'todo_marks', 'todo_pomodoros', 'todo_keys'] loop
     execute format('drop trigger if exists touch on public.%I', t);
     execute format('create trigger touch before insert or update on public.%I for each row execute function public.todo_touch()', t);
     execute format('alter table public.%I enable row level security', t);

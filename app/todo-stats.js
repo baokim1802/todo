@@ -41,12 +41,16 @@ export function statsOf(list, period, day, today, isShown = () => true) {
   const someday = Map.groupBy(list.someday().filter((item) => item.isDone && isShown(item)), (item) => item.task.done_on);
   const itemsOn = (one) => [...list.on(one).filter(isShown), ...(someday.get(one) ?? [])];
   const past = [];
+  const blocks = [];
+  const pomodoros = [];
   let fullDays = 0;
   const bars = partsOf(period, day, list.firstDay()).map(({ key, from, to }) => {
     const items = daysFrom(from, to).flatMap((one) => {
       const own = itemsOn(one);
       if (one <= today) {
         past.push(...own.map((item) => ({ ...item, on: one })));
+        blocks.push(...list.blocks(one).filter(isShown));
+        pomodoros.push(...list.pomodoros(one));
         if (own.length && own.every((item) => item.isDone)) fullDays++;
       }
       return own;
@@ -60,6 +64,10 @@ export function statsOf(list, period, day, today, isShown = () => true) {
     bestWeekday: weekdays[0]?.key ?? null,
     categories: groups(past, (item) => item.category).sort(byPlanned),
     repeating: groups(past.filter((item) => item.task.repeat), (item) => item.task).sort(byPlanned),
+    /** The time blocks. They do not count in the numbers above. */
+    blocks: groups(blocks, (item) => item.task).sort(byPlanned),
+    /** How many Pomodoros there were in each block, and their minutes: { key, count, minutes }. `key` is the id of the block, or null. */
+    pomodoros: [...Map.groupBy(pomodoros, (one) => one.block_id)].map(([key, own]) => ({ key, count: own.length, minutes: own.reduce((sum, one) => sum + one.minutes, 0) })).sort((a, b) => b.minutes - a.minutes),
   };
 }
 
@@ -69,5 +77,16 @@ export function daysInARow(list, today) {
   const hasDone = (day) => done.has(day) || list.on(day).some((item) => item.isDone);
   let row = hasDone(today) ? 1 : 0;
   for (let day = addDays(today, -1); hasDone(day); day = addDays(day, -1)) row++;
+  return row;
+}
+
+/** How many times in a row a repeating to-do or block was done. Today does not break the row before it is over. */
+export function timesInARow(list, task, today) {
+  let row = 0;
+  for (let day = today; day >= task.day; day = addDays(day, -1)) {
+    const item = list.find(task.id, day);
+    if (item?.isDone) row++;
+    else if (item && day !== today) break;
+  }
   return row;
 }

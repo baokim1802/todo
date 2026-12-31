@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { addDays } from '../app/dates.js';
 import { PERIOD, REPEAT, STATE } from '../app/todo-rules.js';
-import { comesOn, createList } from '../app/todo-list.js';
-import { daysInARow, partsOf, statsOf, stepPeriod } from '../app/todo-stats.js';
+import { breakAfter, blockAt, fits, shift } from '../app/plan.js';
+import { MIDNIGHT, comesOn, createList, toMinutes, toTime } from '../app/todo-list.js';
+import { daysInARow, partsOf, statsOf, stepPeriod, timesInARow } from '../app/todo-stats.js';
 
 const MONDAY = '2026-12-28';
 const TODAY = '2026-12-30';
@@ -12,7 +13,8 @@ let count = 0;
 const task = (values) => ({ id: `t${++count}`, text: 'Something', note: '', day: TODAY, time: null, category_id: null, position: count, repeat: null, until: null, done_on: null, is_deleted: false, ...values });
 const mark = ({ id }, day, state) => ({ task_id: id, day, state });
 const texts = (items) => items.map((item) => item.task.text);
-const listOf = (tasks, marks = [], categories = []) => createList(tasks, marks, categories);
+const listOf = (tasks, marks = [], categories = [], pomodoros = []) => createList(tasks, marks, categories, pomodoros);
+const block = (text, from, to, values) => task({ text, time: from, minutes: toMinutes(to) - toMinutes(from), ...values });
 /** The days of a time when a repeating to-do comes. */
 function daysOf(values, from, length) {
   return Array.from({ length }, (_, i) => addDays(from, i)).filter((day) => comesOn(task(values), day));
@@ -85,4 +87,95 @@ test('days in a row do not break before today is over', () => {
   const done = (day) => task({ day, done_on: day });
   assert.equal(daysInARow(listOf([done('2026-12-29'), done(MONDAY)]), TODAY), 2);
   assert.equal(daysInARow(listOf([done(TODAY), done('2026-12-29'), done('2026-12-27')]), TODAY), 2);
+});
+
+// ---------- time blocks ----------
+
+test('times become minutes and back', () => {
+  assert.deepEqual(['00:00', '09:05', '23:59'].map(toMinutes), [0, 545, 1439]);
+  assert.deepEqual([0, 545, 1439].map(toTime), ['00:00', '09:05', '23:59']);
+});
+test('time blocks are not to-dos, and come in the order of their time', () => {
+  const list = listOf([block('Study', '15:30', '17:00'), task({ text: 'milk' }), block('Wake up', '07:30', '07:30'), block('Old', '08:00', '09:00', { day: MONDAY })]);
+  assert.deepEqual(texts(list.on(TODAY)), ['milk']);
+  assert.deepEqual(list.blocks(TODAY).map(({ task: { text }, start, end }) => [text, start, end]), [['Wake up', 450, 450], ['Study', 930, 1020]]);
+  assert.deepEqual(texts(list.leftBefore(TODAY)), []);
+});
+test('a copy from before there were time blocks is a to-do', () => {
+  const { minutes, block_id, ...old } = task({ text: 'old' });
+  assert.deepEqual(texts(listOf([old]).on(TODAY)), ['old']);
+  assert.equal(listOf([old]).on(TODAY)[0].block, null);
+});
+test('a to-do is in its block only on the days of the block', () => {
+  const study = block('Study', '15:30', '17:00', { repeat: REPEAT.DAY });
+  const inside = (day) => task({ block_id: study.id, day });
+  const tasks = [study, inside(TODAY), inside('2026-12-31'), inside(MONDAY)];
+  const list = listOf(tasks, [mark(study, '2026-12-31', STATE.SKIPPED)]);
+  assert.deepEqual([TODAY, '2026-12-31', MONDAY].map((day) => list.on(day)[0].block), [study.id, null, null]);
+  assert.equal(listOf([{ ...study, is_deleted: true }, tasks[1]]).on(TODAY)[0].block, null);
+});
+test('a repeating block can have another time on one day', () => {
+  const study = block('Study', '15:30', '17:00', { repeat: REPEAT.DAY, day: MONDAY });
+  const list = listOf([study], [{ ...mark(study, TODAY, STATE.OPEN), time: '16:00', minutes: 30 }, { ...mark(study, MONDAY, STATE.DONE), time: null, minutes: null }]);
+  assert.deepEqual([MONDAY, TODAY].map((day) => { const { start, end, own } = list.blocks(day)[0]; return [start, end, own.time]; }), [[930, 1020, null], [960, 990, '16:00']]);
+});
+test('blocks and Pomodoros have their own statistics', () => {
+  const study = block('Study', '15:30', '17:00', { repeat: REPEAT.DAY, day: MONDAY });
+  const pomodoro = (day, block_id) => ({ id: `p${++count}`, day, minutes: 25, block_id, task_id: null });
+  const list = listOf([study, task({ done_on: TODAY })], [mark(study, MONDAY, STATE.DONE)], [], [pomodoro(TODAY, study.id), pomodoro(MONDAY, study.id), pomodoro(TODAY, null)]);
+  const stats = statsOf(list, PERIOD.WEEK, TODAY, TODAY);
+  assert.deepEqual([stats.planned, stats.done, stats.repeating.length], [1, 1, 0]);
+  assert.deepEqual(stats.blocks.map(({ key, planned, done }) => [key.text, done, planned]), [['Study', 1, 3]]);
+  assert.deepEqual(stats.pomodoros, [{ key: study.id, count: 2, minutes: 50 }, { key: null, count: 1, minutes: 25 }]);
+});
+test('times in a row leave out the days without the block, and today until it is over', () => {
+  const run = block('Workout', '18:00', '20:00', { repeat: REPEAT.WEEKDAY, day: '2026-12-21' });
+  const done = (day) => mark(run, day, STATE.DONE);
+  const days = ['2026-12-24', '2026-12-25', MONDAY, '2026-12-29'];
+  assert.equal(timesInARow(listOf([run], days.map(done)), run, TODAY), 4);
+  assert.equal(timesInARow(listOf([run], [...days, TODAY].map(done)), run, TODAY), 5);
+  assert.equal(timesInARow(listOf([run], [done(MONDAY)]), run, TODAY), 0);
+});
+
+// ---------- Pomodoros ----------
+
+const fitsIn = (minutes) => fits(0, minutes, 0, false);
+test('how many Pomodoros fit into a block', () => {
+  assert.deepEqual([0, 20, 25, 50, 55, 60, 90, 115, 120, 153, 155].map(fitsIn), [0, 0, 1, 1, 2, 2, 3, 4, 4, 4, 5]);
+  assert.equal(fits(0.5, 25, 0, false), 1, 'a start some seconds late still fits');
+});
+test('after four Pomodoros comes the long break', () => {
+  assert.deepEqual([1, 2, 3, 4, 5, 8].map(breakAfter), [5, 5, 5, 15, 5, 15]);
+  assert.equal(fits(100, 140, 4, true), 1);
+  assert.equal(fits(100, 130, 4, true), 0);
+});
+test('of two blocks at the same time, the open one and then the later one is now', () => {
+  const at = (tasks, time) => blockAt(listOf(tasks).blocks(TODAY), toMinutes(time))?.task.text ?? null;
+  const rest = block('Rest', '21:00', '23:00');
+  assert.equal(at([rest, block('Call', '21:30', '22:30')], '22:00'), 'Call');
+  assert.equal(at([rest, block('Call', '21:30', '22:30', { done_on: TODAY })], '22:00'), 'Rest');
+  assert.equal(at([rest], '23:00'), null);
+});
+
+// ---------- running late ----------
+
+/** The times after the first block got 15 minutes longer. */
+function late(tasks) {
+  const blocks = listOf(tasks).blocks(TODAY);
+  const { moves, wall } = shift(blocks, blocks[0], 15);
+  return { moved: moves?.map(({ item, start, end }) => `${item.task.text} ${toTime(start)}-${end === MIDNIGHT ? '24:00' : toTime(end)}`) ?? null, wall: wall?.task.text ?? null };
+}
+test('running late moves the blocks that follow, until a free time takes it up', () => {
+  assert.deepEqual(late([block('Study', '15:30', '17:00'), block('Chinese', '17:00', '18:00'), block('Dinner', '18:10', '18:30'), block('Diary', '20:00', '20:15')]).moved, ['Study 15:30-17:15', 'Chinese 17:15-18:15', 'Dinner 18:15-18:35']);
+});
+test('a fixed block stays, and the one before it gets shorter', () => {
+  const call = block('Call', '21:30', '22:30', { is_fixed: true });
+  const study = block('Study', '20:00', '21:00');
+  assert.deepEqual(late([study, block('Shower', '21:00', '21:30'), call, block('Rest', '22:30', '23:00')]), { moved: ['Study 20:00-21:15', 'Shower 21:15-21:30'], wall: 'Call' });
+  assert.deepEqual(late([study, block('Shower', '21:00', '21:30', { minutes: 15 }), block('Tea', '21:15', '21:30'), call]), { moved: null, wall: 'Call' });
+});
+test('running late leaves out what is done or runs beside the block, and stops at midnight', () => {
+  assert.deepEqual(late([block('Study', '15:30', '17:00'), block('Music', '15:30', '18:00'), block('Call', '16:00', '16:30', { is_fixed: true }), block('Chinese', '17:00', '18:00', { done_on: TODAY }), block('Walk', '17:00', '17:30')]).moved, ['Study 15:30-17:15', 'Walk 17:15-17:45']);
+  assert.deepEqual(late([block('Read', '23:00', '23:30'), block('Sleep', '23:30', '23:30')]).moved, ['Read 23:00-23:45', 'Sleep 23:45-23:45']);
+  assert.deepEqual(late([{ ...block('Read', '23:00', '23:30'), minutes: 60 }]).moved, ['Read 23:00-24:00']);
 });
