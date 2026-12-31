@@ -4,11 +4,11 @@ import { closeSheet, esc, field, openSheet, plural, toast } from './parts.js';
 import { blockAt, fits, shift } from './plan.js';
 import * as timer from './timer.js';
 import * as data from './todo-data.js';
-import { MIDNIGHT, isBlock, toMinutes, toTime } from './todo-list.js';
+import { MIDNIGHT, isBlock, isSameRepeat, toMinutes, toTime } from './todo-list.js';
 import { MAX_LETTERS, VIEW } from './todo-rules.js';
 import { timesInARow } from './todo-stats.js';
-import { categoryField, chosenCategory, clean, doing, draw, itemOf, noteField, repeatField } from './todo-ui.js';
-import { addForm, icon, leftNotice, quick, row, showLength, showTime, step, tickBox, tint } from './todo-views.js';
+import { categoryField, chosenCategory, chosenRepeat, clean, doing, draw, itemOf, noteField, repeatField, sayFirstDay } from './todo-ui.js';
+import { addForm, hours, icon, leftNotice, quick, row, showLength, showTime, step, tickBox, tint } from './todo-views.js';
 
 const { PHASE } = timer;
 const LATE = 15; // minutes
@@ -26,13 +26,6 @@ const isRest = (now) => now.phase !== PHASE.FOCUS;
 const face = (now) => { const seconds = Math.ceil(timer.leftOf(now) / 1000); return [Math.floor(seconds / 60), seconds % 60].map((n) => String(n).padStart(2, '0')).join(':'); };
 const passed = (now) => 1 - timer.leftOf(now) / now.whole;
 const button = (action, label, cls = '') => `<button class="btn ${cls}" data-todo-do="${action}">${label}</button>`;
-
-/** "3:30 – 5:00 PM" */
-function hours({ start, end }) {
-  if (start === end) return showTime(start);
-  const [from, to] = [showTime(start), showTime(end)];
-  return `${from.slice(-2) === to.slice(-2) ? from.slice(0, -3) : from} – ${to}`;
-}
 
 /** One small picture for each Pomodoro of a block: the finished ones, the one that runs, and those that still fit. */
 function treats(block, day, cls = '') {
@@ -181,14 +174,14 @@ const checkbox = (name, label, isOn) => `<label class="check"><input type="check
 
 /** `block` is null for a new one, and `usual` has what its form starts with. */
 function blockSheet(block, usual = {}) {
-  const { text = '', note = '', repeat = null, has_timer = false, is_fixed = false } = block?.task ?? usual;
+  const { text = '', note = '', has_timer = false, is_fixed = false } = block?.task ?? usual;
   const { day, start, end } = block ?? usual;
   const asTime = (minutes) => (minutes === undefined ? '' : toTime(minutes % MIDNIGHT));
   openSheet(block ? 'Edit' : 'New time block', `<form class="edit-todo" data-todo-form="save-block" ${block ? `data-id="${block.task.id}"` : ''} data-day="${day}">
     ${field('Name', 'text', { value: text, required: true, attrs: `maxlength="${MAX_LETTERS.TEXT}" autocomplete="off"` })}
     <div class="pair three-fields">${field('Day', 'day', { type: 'date', value: day, required: true })}${field('From', 'from', { type: 'time', value: asTime(start), required: true })}${field('To', 'to', { type: 'time', value: start === end ? '' : asTime(end), hint: 'Empty for a moment, like “Wake up”' })}</div>
     <div>${checkbox('timer', 'Run the Pomodoro timer', has_timer)}${checkbox('fixed', 'Fixed time: it does not move when I am late', is_fixed)}${block?.task.repeat ? checkbox('only-day', 'Change the time only on this day', Boolean(block.own.time)) : ''}</div>
-    ${repeatField(repeat)}
+    ${repeatField(block?.task ?? usual, day)}
     ${categoryField(block?.category ?? usual.category)}
     ${noteField(note)}
     <footer>${block ? '<button type="button" class="btn" data-todo-do="delete">Delete</button>' : `<button class="btn" value="${ANOTHER}">Save and add another</button>`}<button class="btn primary">Save</button></footer></form>`);
@@ -208,16 +201,20 @@ async function saveBlock(values, form, submitter) {
   const start = toMinutes(from);
   const end = to ? toMinutes(to) || MIDNIGHT : start;
   if (to && end <= start) throw new Error('The end has to be after the start. A block that goes past midnight needs a second block on the next day.');
-  const repeat = values.get('repeat') || null;
+  const { repeat, weekdays } = chosenRepeat(values);
   const [time, minutes] = [toTime(start), end - start];
-  const row = { text, note: clean(values.get('note')), category_id: await chosenCategory(values), has_timer: values.has('timer') && end > start, is_fixed: values.has('fixed'), day, repeat, time, minutes };
+  const row = { text, note: clean(values.get('note')), category_id: await chosenCategory(values), has_timer: values.has('timer') && end > start, is_fixed: values.has('fixed'), day, repeat, weekdays, time, minutes };
   closeSheet();
   if (!block) {
-    await doing(data.addTask(row));
-    if (submitter?.value === ANOTHER) newBlock(day, { repeat, category: data.todos().categories.find((one) => one.id === row.category_id) });
+    sayFirstDay(row);
+    const adding = data.addTask(row);
+    await doing(adding);
+    if (submitter?.value === ANOTHER) newBlock((await adding).day, { repeat, weekdays, category: data.todos().categories.find((one) => one.id === row.category_id) });
     return;
   }
-  const isSame = block.task.repeat && repeat === block.task.repeat && day === block.day; // it keeps its row and its days
+  const isSamePattern = isSameRepeat(block.task, row);
+  if (!isSamePattern) sayFirstDay(row);
+  const isSame = repeat && isSamePattern && day === block.day; // it keeps its row and its days
   if (isSame && values.has('only-day')) {
     await doing(data.save(block, { ...row, time: block.task.time, minutes: block.task.minutes }));
     return doing(data.retime(block, time, minutes));

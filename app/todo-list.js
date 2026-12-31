@@ -1,5 +1,5 @@
 // Works out which to-dos are on which day. Nothing here is saved or shown.
-import { daysInMonth, monthOf, sinceMonday, weekdayOf, yearOf } from './dates.js';
+import { addDays, daysInMonth, monthOf, sinceMonday, weekdayOf, yearOf } from './dates.js';
 import { REPEAT, STATE } from './todo-rules.js';
 
 const WORK_DAYS = 5;
@@ -21,12 +21,23 @@ const isSameDate = (first, day) => dateOf(day) === Math.min(dateOf(first), daysI
 const FITS = {
   [REPEAT.DAY]: () => true,
   [REPEAT.WEEKDAY]: (first, day) => sinceMonday(day) < WORK_DAYS,
-  [REPEAT.WEEK]: (first, day) => weekdayOf(day) === weekdayOf(first),
+  [REPEAT.WEEK]: (first, day, weekdays) => weekdays.includes(weekdayOf(day)),
   [REPEAT.MONTH]: isSameDate,
   [REPEAT.YEAR]: (first, day) => monthOf(day) === monthOf(first) && isSameDate(first, day),
 };
+/** The weekdays of something that comes every week, from 0 for Sunday. Without its own ones it is the weekday of its first day. */
+export const weekdaysOf = (task) => task.weekdays ?? [weekdayOf(task.day)];
 /** True when a repeating to-do comes on this day. */
-export const comesOn = (task, day) => day >= task.day && (!task.until || day <= task.until) && FITS[task.repeat](task.day, day);
+export const comesOn = (task, day) => day >= task.day && (!task.until || day <= task.until) && FITS[task.repeat](task.day, day, weekdaysOf(task));
+/** The day of a to-do. For one that repeats it is the first day, from its day on, when it really comes. */
+export function firstDayOf(task) {
+  let { day } = task;
+  while (task.repeat && !comesOn(task, day)) day = addDays(day, 1);
+  return day;
+}
+const weekdayKey = (task) => weekdaysOf(task).toSorted().join();
+/** True when two to-dos repeat in the same way. */
+export const isSameRepeat = (a, b) => a.repeat === b.repeat && (a.repeat !== REPEAT.WEEK || weekdayKey(a) === weekdayKey(b));
 
 export const markKey = (id, day) => `${id}:${day}`;
 export const byPosition = (a, b) => a.position - b.position || a.id.localeCompare(b.id);

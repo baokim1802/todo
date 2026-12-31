@@ -32,6 +32,7 @@ function show() {
 
 const settingsSheet = () => openSheet('Settings', `<div class="settings">
   ${lookSettings()}
+  ${settingsPart('Categories', '<button class="btn" data-todo-do="categories">Names and colors</button>')}
   ${settingsPart('iPhone shortcut', '<button class="btn" data-do="shortcut">Set it up</button>')}
   ${settingsPart('Devices', '<button class="btn" data-do="copy-link">Add a device</button>')}
   ${settingsPart(`This device: ${esc(db.user.email)}`, '<button class="btn" data-do="sign-out">Sign out</button>')}</div>`);
@@ -69,7 +70,7 @@ async function start() {
   await chooseConnection(connection, link, TITLE, 'your to-dos');
   db = createClient({ ...connection.load(), storage: kept('todo:session') });
   await signIn(db, link, TITLE);
-  await todos.start({ client: db, name: NAME, more: todayScreen.more, report: problem });
+  await todos.start({ client: db, name: NAME, hasBlocks: true, more: todayScreen.more, report: problem });
   todayScreen.start(problem);
   document.addEventListener('click', (e) => {
     const button = e.target.closest('[data-do]');

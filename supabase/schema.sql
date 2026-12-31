@@ -16,13 +16,16 @@ create table if not exists public.todo_categories (
   id         uuid primary key,
   user_id    uuid not null default auth.uid() references auth.users on delete cascade,
   name       text not null check (char_length(name) <= 30),
-  color      text not null check (color in ('red', 'peach', 'butter', 'green', 'sky', 'pink', 'cocoa', 'gray')),
+  color      text not null,
   position   double precision not null,
   is_deleted boolean not null default false,
   updated_at timestamptz not null default clock_timestamp(),
   unique (user_id, id)
 );
 create index if not exists todo_categories_changed on public.todo_categories (user_id, updated_at);
+-- One of the ready colors, or a color of your own like #3f7fbf.
+alter table public.todo_categories drop constraint if exists todo_categories_color_check;
+alter table public.todo_categories add  constraint todo_categories_color_check check (color in ('red', 'peach', 'butter', 'green', 'sky', 'pink', 'cocoa', 'gray') or color ~ '^#[0-9a-f]{6}$');
 
 -- One row per to-do. One that repeats is a single row too: its days are worked out from "day" and "repeat".
 create table if not exists public.todo_tasks (
@@ -44,6 +47,11 @@ create table if not exists public.todo_tasks (
   check (repeat is null or (day is not null and done_on is null))
 );
 create index if not exists todo_tasks_changed on public.todo_tasks (user_id, updated_at);
+
+-- The weekdays of one that comes every week, from 0 for Sunday. Empty: the weekday of its first day.
+alter table public.todo_tasks add column if not exists weekdays int[];
+alter table public.todo_tasks drop constraint if exists todo_tasks_weekdays;
+alter table public.todo_tasks add  constraint todo_tasks_weekdays check (weekdays is null or (cardinality(weekdays) between 1 and 7 and weekdays <@ array[0, 1, 2, 3, 4, 5, 6]));
 
 -- A time block of the day, like "Study, 15:30, 90 minutes", is a row here too. It has "minutes"; a to-do has none.
 alter table public.todo_tasks add column if not exists minutes   int;                            -- 0: a moment, like "Wake up"

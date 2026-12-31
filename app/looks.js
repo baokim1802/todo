@@ -2,7 +2,7 @@
 // first.js reads the same names before the first paint. When both apps are in one browser they share the choice.
 
 /** The themes. The pictures of a theme start with its name. */
-const LOOK = { ROSE: 'rose', CAPYBARA: 'capybara', RACCOON: 'raccoon', RED_PANDA: 'red-panda' };
+export const LOOK = { ROSE: 'rose', CAPYBARA: 'capybara', RACCOON: 'raccoon', RED_PANDA: 'red-panda' };
 /** The fonts for titles, buttons and what you write. fonts.css has a rule for each. */
 const FONT = { GARAMOND: 'garamond', LORA: 'lora', PLAYFAIR: 'playfair', NUNITO: 'nunito', QUICKSAND: 'quicksand', PATRICK_HAND: 'patrick-hand', MALI: 'mali', DANCING_SCRIPT: 'dancing-script' };
 

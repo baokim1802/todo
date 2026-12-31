@@ -3,12 +3,12 @@
 export const TABLE = { CATEGORIES: 'todo_categories', TASKS: 'todo_tasks', MARKS: 'todo_marks', POMODOROS: 'todo_pomodoros', KEYS: 'todo_keys' };
 
 export const REPEAT = { DAY: 'day', WEEKDAY: 'weekday', WEEK: 'week', MONTH: 'month', YEAR: 'year' };
-export const REPEAT_LABEL = { [REPEAT.DAY]: 'Every day', [REPEAT.WEEKDAY]: 'Monday to Friday', [REPEAT.WEEK]: 'Every week', [REPEAT.MONTH]: 'Every month', [REPEAT.YEAR]: 'Every year' };
+export const REPEAT_LABEL = { [REPEAT.DAY]: 'Every day', [REPEAT.WEEKDAY]: 'Monday to Friday', [REPEAT.WEEK]: 'Every week on…', [REPEAT.MONTH]: 'Every month', [REPEAT.YEAR]: 'Every year' };
 
 /** What happened to a repeating to-do on one day. */
 export const STATE = { OPEN: 'open', DONE: 'done', SKIPPED: 'skipped' };
 
-/** The colors of categories. todo.css has a rule for each. */
+/** The ready colors of categories. todo.css has a rule for each. A category can also have a color of your own, like "#3f7fbf". */
 export const COLOR = { RED: 'red', PEACH: 'peach', BUTTER: 'butter', GREEN: 'green', SKY: 'sky', PINK: 'pink', COCOA: 'cocoa', GRAY: 'gray' };
 
 export const MAX_LETTERS = { TEXT: 300, NOTE: 2000, CATEGORY: 30 };

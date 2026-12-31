@@ -1,10 +1,11 @@
 // Shows the to-dos and does what their buttons say. The to-do app and the diary both use it.
 // An element with data-todo="week" shows the week, and draw() fills it. todo-rules.js has the names of the screens.
-import { addDays, addMonths, isDay, monthKey, today } from './dates.js';
-import { ask, closeSheet, esc, field, openSheet, plural } from './parts.js';
+import { addDays, addMonths, isDay, monthKey, showDay, today, weekOf, weekdayOf } from './dates.js';
+import { ask, closeSheet, esc, field, openSheet, plural, toast } from './parts.js';
 import * as data from './todo-data.js';
+import { firstDayOf, isSameRepeat, weekdaysOf } from './todo-list.js';
 import { stepPeriod } from './todo-stats.js';
-import { COLOR, FILTER, MAX_LETTERS, PERIOD, REPEAT_LABEL } from './todo-rules.js';
+import { COLOR, FILTER, MAX_LETTERS, PERIOD, REPEAT, REPEAT_LABEL } from './todo-rules.js';
 import * as ownViews from './todo-views.js';
 
 const SYNC_MS = 60_000; // looks for changes of other devices while the app is on the screen
@@ -24,9 +25,14 @@ const at = {
   popped: '', // the to-do that was ticked just now. Only its box moves
   links: [], // buttons to other screens beside the title of the week: [address, name]
   switcher: () => '', // more buttons beside the title of the month, as HTML
+  hasBlocks: false, // the month shows the time blocks too. Only for an app that can open them
 };
 
 // ---------- showing ----------
+
+const isOwnColor = (color) => color.startsWith('#');
+const ownColors = new CSSStyleSheet(); // a rule for each color of your own, like those in todo.css
+document.adoptedStyleSheets.push(ownColors);
 
 const drawn = new WeakMap(); // element -> the HTML it has now, so an element that stays the same is left alone
 
@@ -34,6 +40,7 @@ const drawn = new WeakMap(); // element -> the HTML it has now, so an element th
 export function draw() {
   if (drag?.isMoving) return; // the end of the drag draws again
   if (at.filter !== FILTER.ALL && at.filter !== FILTER.NONE && !data.todos().categories.some((one) => one.id === at.filter)) at.filter = FILTER.ALL;
+  ownColors.replaceSync(data.todos().categories.filter((one) => isOwnColor(one.color)).map((one) => `.${ownViews.tint(one)} { --tint: ${one.color}; }`).join('\n'));
   for (const host of document.querySelectorAll('[data-todo]')) {
     const html = `${data.trouble ? `<p class="notice trouble">${data.trouble}</p>` : ''}${views[host.dataset.todo](at, host.dataset)}`;
     if (drawn.get(host) === html && host.firstChild) continue;
@@ -81,17 +88,39 @@ const moveToToday = (items) => Promise.all(items.map((item) => data.moveTo(item,
 const chips = (name, options, chosen) => `<div class="row">${options.map(([value, label, cls = '']) => `<label class="chip ${cls}"><input type="radio" name="${name}" value="${value}" ${value === chosen ? 'checked' : ''}>${label}</label>`).join('')}</div>`;
 const NEW = 'new'; // the choice that makes a category while you edit a to-do
 
-export const categoryField = (category) => `<fieldset><legend>Category</legend>${chips('category', [['', 'None'], ...data.todos().categories.map((one) => [one.id, `<i class="dot tint-${one.color}"></i>${esc(one.name)}`]), [NEW, 'New…']], category?.id ?? '')}
-      <input name="new-category" maxlength="${MAX_LETTERS.CATEGORY}" placeholder="Name of the new category" aria-label="Name of the new category" autocomplete="off"></fieldset>`;
+export const categoryField = (category) => `<fieldset><legend>Category</legend>${chips('category', [['', 'None'], ...data.todos().categories.map((one) => [one.id, `<i class="dot ${ownViews.tint(one)}"></i>${esc(one.name)}`]), [NEW, 'New…']], category?.id ?? '')}
+      <div class="new-category"><input name="new-category" maxlength="${MAX_LETTERS.CATEGORY}" placeholder="Name of the new category" aria-label="Name of the new category" autocomplete="off">${colorField(nextColor())}</div></fieldset>`;
 /** The id of the chosen category, or null. A new one is made first. */
 export async function chosenCategory(values) {
   const chosen = values.get('category') || null;
   if (chosen !== NEW) return chosen;
   const name = clean(values.get('new-category'));
   if (!name) throw new Error('Write the name of the new category first.');
-  return data.addCategory(name, nextColor());
+  return data.addCategory(name, chosenColor(values));
 }
-export const repeatField = (repeat) => `<fieldset><legend>Repeat</legend>${chips('repeat', [['', 'Never'], ...Object.entries(REPEAT_LABEL)], repeat ?? '')}</fieldset>`;
+/**
+ * The choice how often a to-do or block repeats, and on which weekdays. `day` is the day in the same form, or null.
+ * Until you choose weekdays yourself, the weekday goes with that day.
+ */
+export function repeatField(task, day) {
+  const isWeekly = task.repeat === REPEAT.WEEK;
+  const chosen = isWeekly ? weekdaysOf(task) : day ? [weekdayOf(day)] : [];
+  return `<fieldset><legend>Repeat</legend>${chips('repeat', [['', 'Never'], ...Object.entries(REPEAT_LABEL)], task.repeat ?? '')}
+    <div class="weekdays" role="group" aria-label="Days of the week" ${isWeekly ? '' : 'data-follows'}>${weekOf(today()).map((one) => `<label class="chip"><input type="checkbox" name="weekday" value="${weekdayOf(one)}" aria-label="${showDay(one, { weekday: 'long' })}" ${chosen.includes(weekdayOf(one)) ? 'checked' : ''}>${showDay(one, { weekday: 'short' })}</label>`).join('')}</div></fieldset>`;
+}
+/** What was chosen in repeatField: { repeat, weekdays }. */
+export function chosenRepeat(values) {
+  const repeat = values.get('repeat') || null;
+  if (repeat !== REPEAT.WEEK) return { repeat, weekdays: null };
+  const weekdays = values.getAll('weekday').map(Number);
+  if (!weekdays.length) throw new Error('Choose at least one day of the week.');
+  return { repeat, weekdays };
+}
+/** Says when something that repeats comes first, when that is not the day in the form. */
+export function sayFirstDay(values) {
+  const first = firstDayOf(values);
+  if (first !== values.day) toast(`The first one is on ${showDay(first, { weekday: 'long', month: 'long', day: 'numeric' })}.`);
+}
 export const noteField = (note) => field('Note', 'note', { value: note, attrs: `maxlength="${MAX_LETTERS.NOTE}" autocomplete="off"` });
 /** The choice of a time block, when the day has some. */
 function blockField({ day, block }) {
@@ -107,7 +136,7 @@ function editSheet(item) {
     <div class="pair">${field('Day', 'day', { type: 'date', value: day ?? '', hint: 'Empty means someday' })}${field('Time', 'time', { type: 'time', value: task.time ?? '' })}</div>
     ${blockField(item)}
     ${categoryField(category)}
-    ${repeatField(task.repeat)}
+    ${repeatField(task, day)}
     ${noteField(task.note)}
     ${task.repeat ? '<p><small>The words, the time and the category change on all of its days. A new day moves only this one.</small></p>' : ''}
     <footer><button type="button" class="btn" data-todo-do="delete">Delete</button><button type="button" class="btn" data-todo-do="toggle">${isDone ? 'Not done' : 'Done'}</button><button class="btn primary">Save</button></footer></form>`);
@@ -116,16 +145,22 @@ function editSheet(item) {
 const deleteSheet = (item) => openSheet('Delete', `<p>“${esc(item.task.text)}” repeats. What do you want to delete?</p><footer data-id="${item.task.id}" data-day="${item.day}">
   <button class="btn" data-todo-do="delete-one">Only this day</button><button class="btn primary" data-todo-do="delete-later">This day and all later ones</button></footer>`);
 
-const categoriesSheet = () => openSheet('Categories', `<ul class="category-list">${data.todos().categories.map((one) => `<li><button data-todo-do="edit-category" data-category="${one.id}"><i class="dot tint-${one.color}"></i>${esc(one.name)}</button></li>`).join('')}</ul>
+const categoriesSheet = () => openSheet('Categories', `<ul class="category-list">${data.todos().categories.map((one) => `<li><button data-todo-do="edit-category" data-category="${one.id}"><i class="dot ${ownViews.tint(one)}"></i>${esc(one.name)}</button></li>`).join('')}</ul>
   <footer><button class="btn primary" data-todo-do="edit-category">New category</button></footer>`);
 
 /** The first color that no category has yet. */
 const nextColor = () => { const used = new Set(data.todos().categories.map((one) => one.color)); return Object.values(COLOR).find((color) => !used.has(color)) ?? COLOR.RED; };
+const OWN = 'own'; // the choice of a color that is not one of the ready ones
+const FIRST_OWN_COLOR = '#7a6fd0'; // what the choice of an own color starts with
+function colorField(chosen) {
+  const isOwn = isOwnColor(chosen);
+  return `<fieldset class="colors"><legend>Color</legend>${Object.values(COLOR).map((color) => `<label title="${color}"><input type="radio" name="color" value="${color}" ${color === chosen ? 'checked' : ''} aria-label="${color}"><i class="dot tint-${color}"></i></label>`).join('')}<label class="own-color"><input type="radio" name="color" value="${OWN}" ${isOwn ? 'checked' : ''} aria-label="Your own color"><input type="color" name="own-color" value="${isOwn ? chosen : FIRST_OWN_COLOR}" aria-label="Choose your own color" title="Your own color"><small>Your own</small></label></fieldset>`;
+}
+const chosenColor = (values) => (values.get('color') === OWN ? values.get('own-color') : values.get('color'));
 const categoryOf = (id) => data.todos().categories.find((one) => one.id === id);
 function categorySheet(category) {
-  const chosen = category?.color ?? nextColor();
   openSheet(category ? 'Edit category' : 'New category', `<form data-todo-form="save-category" data-category="${category?.id ?? ''}">${field('Name', 'name', { value: category?.name ?? '', required: true, attrs: `maxlength="${MAX_LETTERS.CATEGORY}" autocomplete="off"` })}
-    <fieldset class="colors"><legend>Color</legend>${Object.values(COLOR).map((color) => `<label title="${color}"><input type="radio" name="color" value="${color}" ${color === chosen ? 'checked' : ''} aria-label="${color}"><i class="dot tint-${color}"></i></label>`).join('')}</fieldset>
+    ${colorField(category?.color ?? nextColor())}
     <footer>${category ? '<button type="button" class="btn" data-todo-do="delete-category">Delete</button>' : ''}<button class="btn primary">Save</button></footer></form>`);
 }
 
@@ -176,19 +211,22 @@ const forms = {
   async save(values, form) {
     const item = itemOf(form);
     if (!item) throw new Error('This to-do was deleted or moved on another device.');
-    const [text, day, repeat] = [clean(values.get('text')), values.get('day') || null, values.get('repeat') || null];
+    const [text, day] = [clean(values.get('text')), values.get('day') || null];
+    const { repeat, weekdays } = chosenRepeat(values);
     if (!text) throw new Error('Write what there is to do first.');
     if (repeat && !day) throw new Error('A to-do that repeats needs a day to start on.');
     const category = await chosenCategory(values);
     const block = values.has('block') ? { block_id: values.get('block') || null } : {};
+    const row = { text, note: clean(values.get('note')), time: values.get('time') || null, category_id: category, ...block, day, repeat, weekdays };
     closeSheet();
-    await doing(data.save(item, { text, note: clean(values.get('note')), time: values.get('time') || null, category_id: category, ...block, day, repeat }));
+    if (!isSameRepeat(item.task, row)) sayFirstDay(row);
+    await doing(data.save(item, row));
   },
   async 'save-category'(values, form) {
     const name = clean(values.get('name'));
     if (!name) throw new Error('Write a name first.');
     const category = categoryOf(form.dataset.category);
-    await doing(category ? data.saveCategory(category, name, values.get('color')) : data.addCategory(name, values.get('color')));
+    await doing(category ? data.saveCategory(category, name, chosenColor(values)) : data.addCategory(name, chosenColor(values)));
     categoriesSheet();
   },
 };
@@ -257,6 +295,7 @@ let problem = console.error;
 function listen() {
   document.addEventListener('click', (e) => {
     if (isAfterDrag) { e.preventDefault(); e.stopPropagation(); return; }
+    if (e.target.matches('[name=own-color]')) e.target.previousElementSibling.checked = true; // the color you open is also the one you choose
     const button = e.target.closest('[data-todo-do]');
     if (button) Promise.resolve(actions[button.dataset.todoDo](button)).catch(problem);
   }, true);
@@ -273,6 +312,10 @@ function listen() {
       if (!item) return draw();
       if (target.checked) pop(target.dataset.key.replace('tick:', ''));
       doing(data.tick(item, target.checked)).catch(problem);
+    }
+    if (target.name === 'weekday') target.closest('.weekdays').removeAttribute('data-follows');
+    if (target.matches('.edit-todo [name=day]') && isDay(target.value)) {
+      for (const box of target.form.querySelectorAll('.weekdays[data-follows] input')) box.checked = Number(box.value) === weekdayOf(target.value);
     }
     if (target.dataset.todoChange === 'filter') {
       if (target.value === 'edit') { target.value = at.filter; return categoriesSheet(); }
@@ -296,11 +339,11 @@ function listen() {
 
 /**
  * Opens the to-dos and keeps them in step. `client` is the signed-in database and `name` the name of the copies on this device.
- * `links` and `switcher` add buttons (see `at`), `more` adds { views, actions, forms } that only one app has, `changed` runs after something new came, and `report` shows a problem.
+ * `links`, `switcher` and `hasBlocks` are explained at `at`, `more` adds { views, actions, forms } that only one app has, `changed` runs after something new came, and `report` shows a problem.
  */
-export async function start({ client, name, links = [], switcher = () => '', more = {}, changed = () => {}, report }) {
+export async function start({ client, name, links = [], switcher = () => '', hasBlocks = false, more = {}, changed = () => {}, report }) {
   problem = report;
-  Object.assign(at, { links, switcher });
+  Object.assign(at, { links, switcher, hasBlocks });
   Object.assign(views, more.views);
   Object.assign(actions, more.actions);
   Object.assign(forms, more.forms);

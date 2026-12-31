@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { addDays } from '../app/dates.js';
 import { PERIOD, REPEAT, STATE } from '../app/todo-rules.js';
 import { breakAfter, blockAt, fits, shift } from '../app/plan.js';
-import { MIDNIGHT, comesOn, createList, toMinutes, toTime } from '../app/todo-list.js';
+import { MIDNIGHT, comesOn, createList, firstDayOf, isSameRepeat, toMinutes, toTime } from '../app/todo-list.js';
 import { daysInARow, partsOf, statsOf, stepPeriod, timesInARow } from '../app/todo-stats.js';
 
 const MONDAY = '2026-12-28';
@@ -28,6 +28,25 @@ test('Monday to Friday leaves out the weekend', () => {
 });
 test('every week comes on the same weekday', () => {
   assert.deepEqual(daysOf({ repeat: REPEAT.WEEK, day: TODAY }, MONDAY, 15), [TODAY, '2027-01-06']);
+});
+test('every week on chosen weekdays', () => {
+  const meeting = { repeat: REPEAT.WEEK, weekdays: [2, 3, 5], day: '2026-12-31' };
+  assert.deepEqual(daysOf(meeting, MONDAY, 14), ['2027-01-01', '2027-01-05', '2027-01-06', '2027-01-08']);
+  assert.deepEqual(daysOf({ ...meeting, weekdays: [0], until: '2027-01-09' }, MONDAY, 21), ['2027-01-03']);
+});
+test('the first day of something that repeats is a day when it comes', () => {
+  assert.equal(firstDayOf({ repeat: REPEAT.WEEK, weekdays: [2, 3, 5], day: '2026-12-31' }), '2027-01-01');
+  assert.equal(firstDayOf({ repeat: REPEAT.WEEK, weekdays: [3], day: TODAY }), TODAY);
+  assert.equal(firstDayOf({ repeat: REPEAT.WEEKDAY, day: '2027-01-02' }), '2027-01-04');
+  assert.deepEqual([firstDayOf({ repeat: null, day: TODAY }), firstDayOf({ repeat: null, day: null })], [TODAY, null]);
+});
+test('the same weekdays in another order, or from the first day, are the same repeat', () => {
+  const weekly = { repeat: REPEAT.WEEK, day: TODAY };
+  assert.ok(isSameRepeat(weekly, { ...weekly, day: MONDAY, weekdays: [3] }));
+  assert.ok(isSameRepeat({ ...weekly, weekdays: [5, 2] }, { ...weekly, weekdays: [2, 5] }));
+  assert.ok(!isSameRepeat(weekly, { ...weekly, weekdays: [3, 5] }));
+  assert.ok(!isSameRepeat(weekly, { ...weekly, repeat: REPEAT.DAY }));
+  assert.ok(isSameRepeat({ repeat: null, day: null }, { repeat: null, day: TODAY }));
 });
 test('every month on the 31st comes on the last day of shorter months', () => {
   assert.deepEqual(daysOf({ repeat: REPEAT.MONTH, day: '2027-01-31' }, '2027-01-01', 120), ['2027-01-31', '2027-02-28', '2027-03-31', '2027-04-30']);

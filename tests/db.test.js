@@ -49,6 +49,18 @@ test('wrong values are refused', async () => {
     await assert.rejects(me.insert(TABLE.TASKS, newTask(wrong)), refused(HTTP.BAD_REQUEST), JSON.stringify(wrong));
   }
 });
+test('something can come every week on more than one weekday', async () => {
+  const [me] = people;
+  const { weekdays } = await me.insert(TABLE.TASKS, newTask({ repeat: REPEAT.WEEK, weekdays: [2, 3, 5] }));
+  assert.deepEqual(weekdays, [2, 3, 5]);
+  for (const wrong of [[], [7], [-1], [null]]) await assert.rejects(me.insert(TABLE.TASKS, newTask({ repeat: REPEAT.WEEK, weekdays: wrong })), refused(HTTP.BAD_REQUEST), JSON.stringify(wrong));
+});
+test('a category has a ready color or one of your own', async () => {
+  const [me] = people;
+  const add = (color) => me.insert(TABLE.CATEGORIES, { id: randomUUID(), name: 'Work', color, position: 1 });
+  for (const color of ['sky', '#3f7fbf']) assert.equal((await add(color)).color, color);
+  for (const wrong of ['purple', '#3f7', '#3F7FBF', '#3f7fbf; color: red']) await assert.rejects(add(wrong), refused(HTTP.BAD_REQUEST), wrong);
+});
 test('a day of a repeating to-do has one mark', async () => {
   const [me] = people;
   const { id } = await me.insert(TABLE.TASKS, newTask({ repeat: REPEAT.WEEK }));

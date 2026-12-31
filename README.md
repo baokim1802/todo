@@ -5,14 +5,14 @@ what you add or tick in one of them is in the other one too.
 
 - **Today:** your day in time blocks, a Pomodoro timer, and the to-dos that have no time (below)
 - **Week:** on a computer the seven days of the week, Monday first, with a note below each day. On a phone one day, with the week on top and a field at the bottom to add something fast
-- **Calendar:** the to-dos of a month. Press a day to see its list beside the month
+- **Calendar:** the to-dos and time blocks of a month. Press a day to see its list beside the month
 - **Someday:** for things without a day
 - **Stats:** how much of what you planned is done, for a week, a month, a year or all years, with your days in a row, your best weekday, your categories and what repeats
 - **One to-do:** press the box to tick it, and it becomes the snack of your theme. Press the words to change them, or to add a day, a time, a category, a note, or how often it repeats
 - **Moving:** drag a to-do up, down, or to another day. On a phone hold it for a moment first
-- **Repeating:** every day, Monday to Friday, every week, month or year. On the 31st, a shorter month uses its last day. Deleting asks if you mean only this day or also all later ones. A new day moves only this one
+- **Repeating:** every day, Monday to Friday, every week on the weekdays you choose (like Tuesday, Wednesday and Friday), every month or year. Other weekdays count from the day you opened. On the 31st, a shorter month uses its last day. Deleting asks if you mean only this day or also all later ones. A new day moves only this one
 - **Left from before:** what you did not finish shows again, with a button that moves all of it to today. To-dos that repeat are not in it
-- **Categories:** make your own, each with a color, and show only one of them with the list at the top
+- **Categories:** make your own, each with one of the ready colors or any color you like, and show only one of them with the list at the top. Change them in **Settings → Categories**
 - **Without internet** everything works too. The changes wait on the device and are sent later. When two devices change different things of one to-do, both are kept; when they change the same thing, the last one that is sent wins
 - **iPhone shortcut:** add to-dos by typing or speaking, without opening the app (below)
 - **Themes and fonts:** the same ones as in the diary. Each device keeps its own choice
@@ -29,7 +29,7 @@ It has no reminders: an iPhone gets notifications only from a server, and this a
 - **15 min late** makes the block of now longer and moves what comes after it, only today. A free time takes up the delay. A block with a **fixed time** never moves, and the one before it gets shorter
 - **Another time on one day:** open a block that repeats and choose "Change the time only on this day"
 - When the page is closed or the computer sleeps at the end of a Pomodoro, the timer stops and that one is not counted
-- Blocks are only in Today and Stats. The week, the calendar and the diary show the to-dos, also those that are in a block
+- Blocks are in Today, Calendar and Stats. The week and the diary show only the to-dos, also those that are in a block
 
 **Your to-dos are not locked.** They are normal text in your database. Other people cannot reach them without your sign-in, but someone who gets into
 your Supabase account can read them, and so can someone who uses your unlocked phone or computer.

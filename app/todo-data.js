@@ -3,7 +3,7 @@
 import { openBoxes } from './boxes.js';
 import { addDays, today } from './dates.js';
 import { HTTP, isOffline } from './supa.js';
-import { createList, isBlock, markKey } from './todo-list.js';
+import { createList, firstDayOf, isBlock, isSameRepeat, markKey } from './todo-list.js';
 import { STATE, TABLE } from './todo-rules.js';
 
 const BOX = { ROWS: 'rows', WAITING: 'waiting', ABOUT: 'about' };
@@ -183,11 +183,12 @@ async function change(table, row, patch) {
 let lastPosition = 0;
 /** A position after all others. */
 const atTheEnd = () => (lastPosition = Math.max(lastPosition + 1, Date.now()));
-const EMPTY = { note: '', day: null, time: null, category_id: null, repeat: null, until: null, done_on: null, minutes: null, has_timer: false, is_fixed: false, block_id: null, is_deleted: false };
+const EMPTY = { note: '', day: null, time: null, category_id: null, repeat: null, weekdays: null, until: null, done_on: null, minutes: null, has_timer: false, is_fixed: false, block_id: null, is_deleted: false };
 
-/** Adds a to-do, or a time block when it has `minutes`. */
+/** Adds a to-do, or a time block when it has `minutes`. One that repeats starts on the first day when it comes. */
 export async function addTask(values) {
   const task = { ...EMPTY, position: atTheEnd(), ...values, id: crypto.randomUUID() };
+  task.day = firstDayOf(task);
   const { id, ...columns } = task;
   await change(TABLE.TASKS, { id }, columns);
   return task;
@@ -252,25 +253,26 @@ async function spread(item, day, below, blockId) {
   return change(TABLE.TASKS, item.task, { day: item.task.repeat ? item.task.day : day, position, ...inBlock(blockId) });
 }
 
-/** Saves what was typed for a to-do: { text, note, time, category_id, day, repeat }, and for a time block also { minutes, has_timer, is_fixed }. */
+/** Saves what was typed for a to-do: { text, note, time, category_id, day, repeat, weekdays }, and for a time block also { minutes, has_timer, is_fixed }. */
 export async function save(item, values) {
   const { task, day, isDone } = item;
-  const { day: newDay, repeat, ...words } = values;
+  const { day: newDay, repeat, weekdays, ...words } = values;
+  const first = firstDayOf(values);
   if (!task.repeat) {
-    if (isBlock(task) && newDay !== day) await carry(task, day, task, newDay);
+    if (isBlock(task) && first !== day) await carry(task, day, task, first);
     if (!repeat) return change(TABLE.TASKS, task, { ...words, day: newDay });
-    await change(TABLE.TASKS, task, { ...words, day: newDay, repeat, done_on: null });
-    return isDone ? mark(task, newDay, STATE.DONE) : undefined;
+    await change(TABLE.TASKS, task, { ...words, day: first, repeat, weekdays, done_on: null });
+    return isDone && first === newDay ? mark(task, first, STATE.DONE) : undefined;
   }
   // The words belong to all of its days. A new day moves only this one.
-  if (repeat === task.repeat) {
+  if (isSameRepeat(task, values)) {
     await change(TABLE.TASKS, task, words);
     return newDay === day ? undefined : moveOne({ ...item, task: { ...task, ...words } }, newDay);
   }
   // It repeats in another way from this day on. The days before stay as they were.
-  const next = { ...words, day: newDay, repeat, until: null, done_on: repeat ? null : doneOn(isDone) };
+  const next = { ...words, day: first, repeat, weekdays, until: null, done_on: repeat ? null : doneOn(isDone) };
   let after = task;
-  if (isBlock(task) && newDay !== day) await carry(task, day, task, newDay);
+  if (isBlock(task) && first !== day) await carry(task, day, task, first);
   if (day === task.day) await change(TABLE.TASKS, task, next);
   else {
     await change(TABLE.TASKS, task, { until: addDays(day, -1) });
@@ -279,7 +281,7 @@ export async function save(item, values) {
     const inside = rowsOf(TABLE.TASKS).filter((one) => one.block_id === task.id && !one.is_deleted && (one.repeat ? !one.until || one.until >= day : one.day >= day));
     await Promise.all(inside.map((one) => change(TABLE.TASKS, one, { block_id: after.id })));
   }
-  return repeat && isDone ? mark(after, newDay, STATE.DONE) : undefined;
+  return repeat && isDone && first === newDay ? mark(after, first, STATE.DONE) : undefined;
 }
 
 const GONE = { is_deleted: true, text: '', note: '' };
