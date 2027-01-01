@@ -1,5 +1,6 @@
 // Shows the to-dos and does what their buttons say. The to-do app and the diary both use it.
 // An element with data-todo="week" shows the week, and draw() fills it. todo-rules.js has the names of the screens.
+import { kept } from './boxes.js';
 import { addDays, addMonths, isDay, monthKey, showDay, today, weekOf, weekdayOf } from './dates.js';
 import { ask, closeSheet, esc, field, openSheet, plural, toast } from './parts.js';
 import * as data from './todo-data.js';
@@ -11,6 +12,8 @@ import * as ownViews from './todo-views.js';
 const SYNC_MS = 60_000; // looks for changes of other devices while the app is on the screen
 const POP_MS = 400; // as long as the animation in todo.css
 const PHONE = matchMedia('(max-width: 800px)');
+
+const keptTodosOnly = kept('todo:todos-only');
 
 const views = { ...ownViews };
 
@@ -25,7 +28,8 @@ const at = {
   popped: '', // the to-do that was ticked just now. Only its box moves
   links: [], // buttons to other screens beside the title of the week: [address, name]
   switcher: () => '', // more buttons beside the title of the month, as HTML
-  hasBlocks: false, // the month shows the time blocks too. Only for an app that can open them
+  isTodosOnly: keptTodosOnly.load() ?? false, // hides the time blocks in the week and the month. Each device keeps its own choice
+  hasBlocks: false, // the week and the month show the time blocks too. Only for an app that can open them
 };
 
 // ---------- showing ----------
@@ -355,6 +359,11 @@ function listen() {
     if (target.name === 'weekday') target.closest('.weekdays').removeAttribute('data-follows');
     if (target.matches('.edit-todo [name=day]') && isDay(target.value)) {
       for (const box of target.form.querySelectorAll('.weekdays[data-follows] input')) box.checked = Number(box.value) === weekdayOf(target.value);
+    }
+    if (target.dataset.todoChange === 'todos-only') {
+      at.isTodosOnly = target.checked;
+      keptTodosOnly.save(target.checked);
+      draw();
     }
     if (target.dataset.todoChange === 'filter') {
       if (target.value === 'edit') { target.value = at.filter; return categoriesSheet(); }

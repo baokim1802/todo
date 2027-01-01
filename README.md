@@ -4,7 +4,7 @@ A to-do list for the web and iPhone, in your own [Supabase](https://supabase.com
 what you add or tick in one of them is in the other one too.
 
 - **Today:** your day in time blocks, a Pomodoro timer, and the to-dos that have no time (below)
-- **Week:** on a computer the seven days of the week, Monday first, with a note below each day. On a phone one day, with the week on top and a field at the bottom to add something fast
+- **Week:** the to-dos and time blocks of a week. On a computer the seven days, Monday first, with a note below each day. On a phone one day, with the week on top and a field at the bottom to add something fast
 - **Calendar:** the to-dos and time blocks of a month. Press a day to see its list beside the month
 - **Someday:** for things without a day
 - **Stats:** how much of what you planned is done, for a week, a month, a year or all years, with your days in a row, your best weekday, your categories and what repeats
@@ -29,7 +29,7 @@ It has no reminders: an iPhone gets notifications only from a server, and this a
 - **15 min late** makes the block of now longer and moves what comes after it, only today. A free time takes up the delay. A block with a **fixed time** never moves, and the one before it gets shorter
 - **Another time on one day:** open a block that repeats and choose "Change the time only on this day"
 - When the page is closed or the computer sleeps at the end of a Pomodoro, the timer stops and that one is not counted
-- Blocks are in Today, Calendar and Stats. The week and the diary show only the to-dos, also those that are in a block
+- Blocks are in Today, Week, Calendar and Stats. **To-dos only** hides them in Week and Calendar, and each device keeps its own choice. The diary shows only the to-dos, also those that are in a block
 
 **Your to-dos are not locked.** They are normal text in your database. Other people cannot reach them without your sign-in, but someone who gets into
 your Supabase account can read them, and so can someone who uses your unlocked phone or computer.
