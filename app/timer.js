@@ -3,7 +3,7 @@
 import { kept } from './boxes.js';
 import { today } from './dates.js';
 import { toast } from './parts.js';
-import { POMODORO, blockAt, breakAfter, fits, isLongBreak } from './plan.js';
+import { POMODORO, blockAt, breakAfter, isLongBreak } from './plan.js';
 import * as data from './todo-data.js';
 
 /** READY waits until you press Start. */
@@ -11,15 +11,14 @@ export const PHASE = { FOCUS: 'focus', BREAK: 'break', LONG_BREAK: 'long-break',
 const MINUTE = 60_000;
 const GRACE = 2 * MINUTE; // when the bell is later than this, the computer was asleep or the page was closed
 
-// What is kept: { phase, id, day, block, task, until, endsAt, whole, left }, or { stopped } with the block that must not start by itself again.
-// `block` and `task` are ids or null, `until` is the end when there is no block, `endsAt` and `whole` are milliseconds,
-// and `left` has the milliseconds that are left while it is paused.
+// What is kept: { phase, id, day, block, task, count, endsAt, whole, left }. `block` and `task` are ids or null, `count` is how many
+// Pomodoros are finished since you started, `endsAt` and `whole` are milliseconds, and `left` has the milliseconds that are left while it is paused.
 const saved = kept('todo:timer');
 const savedOptions = kept('todo:timer-options');
 const PHONE = matchMedia('(max-width: 800px)');
 
-/** The choices for this browser: { auto, sound, notify }. A phone does not start by itself, so only one device counts. */
-export const options = () => ({ auto: !PHONE.matches, sound: true, notify: false, ...savedOptions.load() });
+/** The choices for this browser: { sound, notify }. */
+export const options = () => ({ sound: true, notify: false, ...savedOptions.load() });
 export const choose = (name, isOn) => savedOptions.save({ ...options(), [name]: isOn });
 
 /** Minutes since midnight. */
@@ -30,91 +29,66 @@ export function minutesOf(time = Date.now()) {
 /** What the timer is doing, or null. */
 export const state = () => { const now = saved.load(); return now?.phase ? now : null; };
 export const blockOf = ({ block, day }) => (block ? data.todos().find(block, day) : null);
+/** The time block that it is time for, or null. */
+export const currentBlock = () => blockAt(data.todos().blocks(today()), minutesOf());
 export const leftOf = ({ left, endsAt }) => left ?? Math.max(0, endsAt - Date.now());
-export const endOf = (now) => blockOf(now)?.end ?? now.until;
 /** How many Pomodoros a block has on a day. */
 export const countOf = (block, day) => data.todos().pomodoros(day).filter((one) => one.block_id === block).length;
 
-const keyOf = ({ block, day }) => `${block}:${day}`;
-const halt = (now) => saved.save({ stopped: keyOf(now) });
-
 let changed;
-let isTodayShown;
 let report;
 
-/** Starts a Pomodoro: { block, day, task, until }. */
-export function begin({ block, day, task, until = null }, from = Date.now()) {
+/**
+ * Starts a Pomodoro. `task` is the id of the to-do you work on. Without one that is open, it is the first open to-do of the block of now.
+ * `count` is how many are finished since you started.
+ */
+export function begin(task = null, count = 0) {
+  const day = today();
   const list = data.todos();
-  const isOpen = task && list.find(task, day)?.isDone === false;
-  const next = isOpen ? task : list.on(day).find((item) => block && item.block === block && !item.isDone)?.task.id ?? null;
+  const chosen = task && list.find(task, day);
+  const isOpen = chosen?.isDone === false;
+  const block = isOpen ? chosen.block : currentBlock()?.task.id ?? null;
+  const first = list.on(day).find((item) => block && item.block === block && !item.isDone);
   const whole = POMODORO.FOCUS * MINUTE;
-  saved.save({ phase: PHASE.FOCUS, id: crypto.randomUUID(), day, block, task: next, until, whole, endsAt: from + whole, left: null });
+  saved.save({ phase: PHASE.FOCUS, id: crypto.randomUUID(), day, block, task: isOpen ? task : first?.task.id ?? null, count, whole, endsAt: Date.now() + whole, left: null });
 }
+/** Starts the next Pomodoro, after a break or in place of it. */
+export const next = () => { const { task, count } = state(); begin(task, count); };
 /** Says which to-do you are working on. */
 export const workOn = (task) => saved.save({ ...state(), task });
 export function pause() {
   const now = state();
   saved.save(now.left === null ? { ...now, left: leftOf(now) } : { ...now, left: null, endsAt: Date.now() + now.left });
 }
-export const stop = () => { const now = state(); if (now) halt(now); };
+export const stop = () => saved.save(null);
 
-/** The end of a block: it is ticked, because all of its Pomodoros are over. */
-function finish(now) {
-  halt(now);
-  const block = blockOf(now);
-  return block && !block.isDone ? data.tick(block, true) : undefined;
-}
-const hasRoom = (now, from, isBreakFirst) => now.day === today() && fits(minutesOf(from), endOf(now), countOf(now.block, now.day), isBreakFirst) > 0;
-
-/** What happens when the time is up. */
+/** What happens when the time is up: a break comes after a Pomodoro, and after the break it waits for you. */
 async function ring(now) {
-  const from = now.endsAt; // not the time it is now, so a second that is lost does not add up
-  const name = blockOf(now)?.task.text ?? 'Your focus time';
-  if (now.phase === PHASE.FOCUS) {
-    const keeping = data.addPomodoro({ id: now.id, day: now.day, minutes: now.whole / MINUTE, block_id: now.block, task_id: now.task });
-    if (hasRoom(now, from, true)) {
-      const count = countOf(now.block, now.day);
-      const whole = breakAfter(count) * MINUTE;
-      saved.save({ ...now, phase: isLongBreak(count) ? PHASE.LONG_BREAK : PHASE.BREAK, whole, endsAt: from + whole });
-      say(isLongBreak(count) ? 'Time for the long break' : 'Time for a break', `${breakAfter(count)} minutes`);
-      return keeping;
-    }
-    say(`${name} is finished`, 'Well done!');
-    return Promise.all([keeping, finish(now)]);
+  if (now.phase !== PHASE.FOCUS) {
+    saved.save({ ...now, phase: PHASE.READY, day: today() });
+    return say('The break is over', 'Press Start when you are ready.');
   }
-  if (!hasRoom(now, from, false)) { say('The break is over', `${name} is finished.`); return finish(now); }
-  if (options().auto) { begin(now, from); say('The break is over', 'The next Pomodoro starts.'); } else {
-    saved.save({ ...now, phase: PHASE.READY });
-    say('The break is over', 'Press Start when you are ready.');
-  }
-}
-
-/** Starts the block of this time by itself, while the Today screen is open. */
-function startBlock() {
-  if (!options().auto || !isTodayShown()) return false;
-  const day = today();
-  const block = blockAt(data.todos().blocks(day).filter((one) => one.task.has_timer && !one.isDone), minutesOf());
-  if (!block || saved.load()?.stopped === keyOf({ block: block.task.id, day }) || !fits(minutesOf(), block.end, countOf(block.task.id, day), false)) return false;
-  begin({ block: block.task.id, day });
-  return true;
+  const count = now.count + 1;
+  const isLong = isLongBreak(count);
+  const whole = breakAfter(count) * MINUTE;
+  saved.save({ ...now, phase: isLong ? PHASE.LONG_BREAK : PHASE.BREAK, count, whole, endsAt: now.endsAt + whole }); // not from the time it is now, so a second that is lost does not add up
+  say(isLong ? 'Time for the long break' : 'Time for a break', `${breakAfter(count)} minutes`);
+  return data.addPomodoro({ id: now.id, day: now.day, minutes: now.whole / MINUTE, block_id: now.block, task_id: now.task });
 }
 
 /** Runs once a second. Returns true when something changed. */
 function check() {
   const now = state();
-  if (!now) return startBlock();
-  // The block, or the to-do of a Pomodoro without a block, was ticked or deleted.
-  const about = now.block ?? now.task;
-  if (about && data.todos().find(about, now.day)?.isDone !== false) { halt(now); return true; }
+  if (!now) return false;
   if (now.phase === PHASE.READY || now.left !== null) {
-    if (now.day === today() && minutesOf() < endOf(now)) return false;
-    halt(now);
+    if (now.day === today()) return false;
+    stop(); // it waited since yesterday
     return true;
   }
   const late = Date.now() - now.endsAt;
   if (late < 0) return false;
   if (late > GRACE) {
-    saved.save(null);
+    stop();
     toast('The timer stopped, because this page was closed or the computer was asleep.');
     return true;
   }
@@ -163,10 +137,9 @@ function say(title, body) {
   } else toast(title);
 }
 
-/** Starts the clock. `show` runs every second and gets true when something changed, and `isOpen` says if the Today screen is on the page. */
-export function start({ show, isOpen, problem }) {
+/** Starts the clock. `show` runs every second and gets true when something changed. */
+export function start({ show, problem }) {
   changed = () => show(true);
-  isTodayShown = isOpen;
   report = problem;
   // Not when the mouse goes down: the screen is drawn again after this, and a button that is replaced before the mouse goes up is not pressed.
   document.addEventListener('click', () => { allowSound().catch(report); });

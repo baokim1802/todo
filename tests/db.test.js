@@ -76,6 +76,14 @@ test('a time block needs a day and a time, and is not inside another block', asy
   assert.equal((await me.insert(TABLE.TASKS, newTask({ block_id: id }))).block_id, id);
   for (const wrong of [{ day: null }, { time: null }, { minutes: 1441 }, { minutes: -1 }, { block_id: id }]) await assert.rejects(me.insert(TABLE.TASKS, newBlock(wrong)), refused(HTTP.BAD_REQUEST), JSON.stringify(wrong));
 });
+test('an event has a day, and both a time and a length or none of them', async () => {
+  const [me] = people;
+  const add = (values) => me.insert(TABLE.TASKS, newTask({ text: 'Birthday', is_event: true, ...values }));
+  assert.equal((await add({ repeat: REPEAT.YEAR })).is_event, true);
+  const { id } = await add({ time: '15:00', minutes: 60 });
+  assert.equal((await me.insert(TABLE.TASKS, newTask())).is_event, false);
+  for (const wrong of [{ day: null }, { time: '15:00' }, { minutes: 60 }, { done_on: '2026-12-30' }, { block_id: id }]) await assert.rejects(add(wrong), refused(HTTP.BAD_REQUEST), JSON.stringify(wrong));
+});
 test('blocks and Pomodoros belong to one person', async () => {
   const [me, other] = people;
   const { id } = await me.insert(TABLE.TASKS, newBlock({ repeat: REPEAT.DAY }));

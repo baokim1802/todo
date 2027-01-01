@@ -10,8 +10,11 @@ export const MIDNIGHT = 24 * HOUR;
 export const toMinutes = (time) => { const [hours, minutes] = time.split(':').map(Number); return hours * HOUR + minutes; };
 /** 930 -> "15:30" */
 export const toTime = (minutes) => [Math.floor(minutes / HOUR), minutes % HOUR].map((n) => String(n).padStart(2, '0')).join(':');
-/** A time block is a row that has a length. It can be 0, for a moment like "Wake up". */
-export const isBlock = (task) => Number.isInteger(task.minutes);
+/** An event, like a birthday for the whole day, or the dentist at a time. It has no box to tick. */
+export const isEvent = (task) => Boolean(task.is_event);
+/** A time block has a length. It can be 0, for a moment like "Wake up". */
+export const isBlock = (task) => !isEvent(task) && Number.isInteger(task.minutes);
+export const isAllDay = (event) => event.start === null;
 
 const dateOf = (day) => Number(day.slice(8));
 
@@ -47,6 +50,7 @@ export const byPosition = (a, b) => a.position - b.position || a.id.localeCompar
  * An item is one to-do on one day: { task, day, isDone, category, block }. `day` is null for someday, and `block` is the id of its block or null.
  * An item of a time block is { task, day, isDone, category, start, end, own }. `start` and `end` are minutes since midnight,
  * and `own` is the time that is saved for this day: { time, minutes }.
+ * An item of an event is { task, day, isDone, category, start, end }. `start` and `end` are null for the whole day.
  */
 export function createList(tasks, marks, categories, pomodoros = []) {
   const known = new Map(categories.filter((one) => !one.is_deleted).map((one) => [one.id, one]));
@@ -71,24 +75,33 @@ export function createList(tasks, marks, categories, pomodoros = []) {
     const start = toMinutes(time ?? task.time);
     return { start, end: start + (minutes ?? task.minutes), own: { time: time ?? null, minutes: minutes ?? null } };
   }
+  function eventTimes({ time, minutes }) {
+    const start = time ? toMinutes(time) : null;
+    return { start, end: time ? start + minutes : null };
+  }
+  function ownPart(task, day) {
+    if (isEvent(task)) return eventTimes(task);
+    return isBlock(task) ? timesOf(task, day) : { block: blockOf(task, day) };
+  }
   const toItem = (task, day) => ({
-    task, day, isDone: task.repeat ? stateOf(task, day) === STATE.DONE : Boolean(task.done_on), category: known.get(task.category_id) ?? null,
-    ...(isBlock(task) ? timesOf(task, day) : { block: blockOf(task, day) }),
+    task, day, isDone: task.repeat ? stateOf(task, day) === STATE.DONE : Boolean(task.done_on), category: known.get(task.category_id) ?? null, ...ownPart(task, day),
   });
   const allOn = (day) => [...(byDay.get(day) ?? []), ...repeating.filter((task) => isOn(task, day))];
 
   return {
     categories: [...known.values()].sort(byPosition),
     repeating,
-    /** The to-dos of a day, without its time blocks. */
-    on: (day) => allOn(day).filter((task) => !isBlock(task)).sort(byPosition).map((task) => toItem(task, day)),
+    /** The to-dos of a day, without its time blocks and events. */
+    on: (day) => allOn(day).filter((task) => !isBlock(task) && !isEvent(task)).sort(byPosition).map((task) => toItem(task, day)),
     /** The time blocks of a day, the earliest first. */
     blocks: (day) => allOn(day).filter(isBlock).map((task) => toItem(task, day)).sort((a, b) => a.start - b.start || a.end - b.end || byPosition(a.task, b.task)),
+    /** The events of a day: first those for the whole day, then the others in the order of their time. */
+    events: (day) => allOn(day).filter(isEvent).map((task) => toItem(task, day)).sort((a, b) => isAllDay(b) - isAllDay(a) || a.start - b.start || byPosition(a.task, b.task)),
     /** The Pomodoros that were finished on a day. */
     pomodoros: (day) => pomodorosByDay.get(day) ?? [],
     someday: () => (byDay.get(null) ?? []).map((task) => toItem(task, null)),
     /** The single to-dos from before a day that are not done, oldest first. */
-    leftBefore: (day) => single.filter((task) => task.day && task.day < day && !task.done_on && !isBlock(task)).sort((a, b) => a.day.localeCompare(b.day) || byPosition(a, b)).map((task) => toItem(task, task.day)),
+    leftBefore: (day) => single.filter((task) => task.day && task.day < day && !task.done_on && !isBlock(task) && !isEvent(task)).sort((a, b) => a.day.localeCompare(b.day) || byPosition(a, b)).map((task) => toItem(task, task.day)),
     /** One to-do on one day, or null when it is not there any more. */
     find(id, day) {
       const task = byId.get(id);
@@ -96,7 +109,7 @@ export function createList(tasks, marks, categories, pomodoros = []) {
     },
     /** The name of a to-do or block, or an empty text when it was deleted. */
     nameOf: (id) => byId.get(id)?.text ?? '',
-    /** The first day that has a to-do, or null. */
-    firstDay: () => here.map((task) => task.day ?? task.done_on).filter(Boolean).sort()[0] ?? null,
+    /** The first day that has a to-do or a time block, or null. A birthday can start many years before. */
+    firstDay: () => here.filter((task) => !isEvent(task)).map((task) => task.day ?? task.done_on).filter(Boolean).sort()[0] ?? null,
   };
 }

@@ -192,9 +192,9 @@ async function change(table, row, patch) {
 let lastPosition = 0;
 /** A position after all others. */
 const atTheEnd = () => (lastPosition = Math.max(lastPosition + 1, Date.now()));
-const EMPTY = { note: '', day: null, time: null, category_id: null, repeat: null, weekdays: null, until: null, done_on: null, minutes: null, has_timer: false, is_fixed: false, block_id: null, is_deleted: false };
+const EMPTY = { note: '', day: null, time: null, category_id: null, repeat: null, weekdays: null, until: null, done_on: null, minutes: null, block_id: null, is_event: false, is_deleted: false };
 
-/** Adds a to-do, or a time block when it has `minutes`. One that repeats starts on the first day when it comes. */
+/** Adds a to-do, a time block when it has `minutes`, or an event when it has `is_event`. One that repeats starts on the first day when it comes. */
 export async function addTask(values) {
   const task = { ...EMPTY, position: atTheEnd(), ...values, id: crypto.randomUUID() };
   task.day = firstDayOf(task);
@@ -214,8 +214,8 @@ const carry = (block, day, to, toDay) => Promise.all(todos().on(day).filter(({ t
 
 /** Takes one day out of a repeating to-do and puts it on another day, as a to-do of its own. */
 async function moveOne({ task, day, isDone }, to, position = atTheEnd(), blockId = task.block_id) {
-  const { text, note, time, category_id, minutes, has_timer, is_fixed } = task;
-  const [moved] = await Promise.all([addTask({ text, note, time, category_id, minutes, has_timer, is_fixed, block_id: blockId, day: to, done_on: doneOn(isDone), position }), mark(task, day, STATE.SKIPPED)]);
+  const { text, note, time, category_id, minutes, is_event } = task;
+  const [moved] = await Promise.all([addTask({ text, note, time, category_id, minutes, is_event, block_id: blockId, day: to, done_on: doneOn(isDone), position }), mark(task, day, STATE.SKIPPED)]);
   if (isBlock(task)) await carry(task, day, moved, to);
 }
 
@@ -262,8 +262,11 @@ async function spread(item, day, below, blockId) {
   return change(TABLE.TASKS, item.task, { day: item.task.repeat ? item.task.day : day, position, ...inBlock(blockId) });
 }
 
-/** Saves what was typed for a to-do: { text, note, time, category_id, day, repeat, weekdays }, and for a time block also { minutes, has_timer, is_fixed }. */
-export async function save(item, values) {
+/**
+ * Saves what was typed for a to-do: { text, note, time, category_id, day, repeat, weekdays }, and for a time block or an event also { minutes }.
+ * A new day moves only this one of something that repeats, or with `andLater` also all later ones.
+ */
+export async function save(item, values, andLater = false) {
   const { task, day, isDone } = item;
   const { day: newDay, repeat, weekdays, ...words } = values;
   const first = firstDayOf(values);
@@ -273,18 +276,19 @@ export async function save(item, values) {
     await change(TABLE.TASKS, task, { ...words, day: first, repeat, weekdays, done_on: null });
     return isDone && first === newDay ? mark(task, first, STATE.DONE) : undefined;
   }
-  // The words belong to all of its days. A new day moves only this one.
-  if (isSameRepeat(task, values)) {
+  // The words belong to all of its days.
+  const movesAll = andLater && newDay !== day;
+  if (isSameRepeat(task, values) && !movesAll) {
     await change(TABLE.TASKS, task, words);
     return newDay === day ? undefined : moveOne({ ...item, task: { ...task, ...words } }, newDay);
   }
-  // It repeats in another way from this day on. The days before stay as they were.
+  // It repeats in another way, or on other days, from this day on. The days before stay as they were.
   const next = { ...words, day: first, repeat, weekdays, until: null, done_on: repeat ? null : doneOn(isDone) };
   let after = task;
   if (isBlock(task) && first !== day) await carry(task, day, task, first);
   if (day === task.day) await change(TABLE.TASKS, task, next);
   else {
-    await change(TABLE.TASKS, task, { until: addDays(day, -1) });
+    await change(TABLE.TASKS, task, { until: addDays(movesAll && first < day ? first : day, -1) });
     after = await addTask({ ...next, position: task.position });
     // The to-dos of the block from this day on belong to the new one.
     const inside = rowsOf(TABLE.TASKS).filter((one) => one.block_id === task.id && !one.is_deleted && (one.repeat ? !one.until || one.until >= day : one.day >= day));
@@ -292,6 +296,9 @@ export async function save(item, values) {
   }
   return repeat && isDone && first === newDay ? mark(after, first, STATE.DONE) : undefined;
 }
+
+/** Changes only one day of something that repeats. It becomes one of its own, with what was typed. */
+export const saveOnly = ({ task, day }, values) => Promise.all([addTask({ ...values, repeat: null, weekdays: null }), mark(task, day, STATE.SKIPPED)]);
 
 const GONE = { is_deleted: true, text: '', note: '' };
 /** Deletes a to-do. One that repeats is deleted only on this day, or with `andLater` also on all days after it. */

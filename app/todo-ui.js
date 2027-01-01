@@ -4,7 +4,7 @@ import { kept } from './boxes.js';
 import { addDays, addMonths, isDay, monthKey, showDay, today, weekOf, weekdayOf } from './dates.js';
 import { ask, closeSheet, esc, field, openSheet, plural, toast } from './parts.js';
 import * as data from './todo-data.js';
-import { firstDayOf, isSameRepeat, weekdaysOf } from './todo-list.js';
+import { MIDNIGHT, firstDayOf, isAllDay, isSameRepeat, toMinutes, toTime, weekdaysOf } from './todo-list.js';
 import { stepPeriod } from './todo-stats.js';
 import { FILTER, MAX_LETTERS, PERIOD, REPEAT, REPEAT_LABEL, colorOf } from './todo-rules.js';
 import * as ownViews from './todo-views.js';
@@ -13,7 +13,7 @@ const SYNC_MS = 60_000; // looks for changes of other devices while the app is o
 const POP_MS = 400; // as long as the animation in todo.css
 const PHONE = matchMedia('(max-width: 800px)');
 
-const keptTodosOnly = kept('todo:todos-only');
+const keptHidden = kept('todo:hide-blocks');
 
 const views = { ...ownViews };
 
@@ -28,7 +28,7 @@ const at = {
   popped: '', // the to-do that was ticked just now. Only its box moves
   links: [], // buttons to other screens beside the title of the week: [address, name]
   switcher: () => '', // more buttons beside the title of the month, as HTML
-  isTodosOnly: keptTodosOnly.load() ?? false, // hides the time blocks in the week and the month. Each device keeps its own choice
+  areBlocksHidden: keptHidden.load() ?? false, // hides the time blocks in the week and the month. Each device keeps its own choice
   hasBlocks: false, // the week and the month show the time blocks too. Only for an app that can open them
 };
 
@@ -80,7 +80,7 @@ export async function doing(change) {
   draw();
 }
 
-/** The to-do or block that a part of the page is about. */
+/** The to-do, block or event that a part of the page is about. */
 export const itemOf = (el) => { const { id, day } = el.closest('[data-id]').dataset; return data.todos().find(id, day || null); };
 const isShown = ({ category }) => at.filter === FILTER.ALL || (category?.id ?? FILTER.NONE) === at.filter;
 const left = (before) => data.todos().leftBefore(before).filter(isShown);
@@ -102,7 +102,7 @@ export async function chosenCategory(values, form) {
   return data.addCategory(name, chosenColor(values), editedColors(form));
 }
 /**
- * The choice how often a to-do or block repeats, and on which weekdays. `day` is the day in the same form, or null.
+ * The choice how often a to-do, block or event repeats, and on which weekdays. `day` is the day in the same form, or null.
  * Until you choose weekdays yourself, the weekday goes with that day.
  */
 export function repeatField(task, day) {
@@ -125,6 +125,19 @@ export function sayFirstDay(values) {
   if (first !== values.day) toast(`The first one is on ${showDay(first, { weekday: 'long', month: 'long', day: 'numeric' })}.`);
 }
 export const noteField = (note) => field('Note', 'note', { value: note, attrs: `maxlength="${MAX_LETTERS.NOTE}" autocomplete="off"` });
+export const checkbox = (name, label, isOn) => `<label class="check"><input type="checkbox" name="${name}" ${isOn ? 'checked' : ''}>${label}</label>`;
+/** The fields for the time of a block or an event: { start, end } in minutes. A new one can have none. */
+export function timeFields({ start, end }, hint) {
+  const asTime = (minutes) => (Number.isInteger(minutes) ? toTime(minutes % MIDNIGHT) : '');
+  return `${field('From', 'from', { type: 'time', value: asTime(start), required: true })}${field('To', 'to', { type: 'time', value: start === end ? '' : asTime(end), hint })}`;
+}
+/** What was typed in timeFields: { time, minutes }. Without an end it has no length. */
+export function chosenTimes(values) {
+  const [start, to] = [toMinutes(values.get('from')), values.get('to')];
+  const end = to ? toMinutes(to) || MIDNIGHT : start;
+  if (to && end <= start) throw new Error('The end has to be after the start. For the time after midnight, add another one on the next day.');
+  return { time: toTime(start), minutes: end - start };
+}
 /** The choice of a time block, when the day has some. */
 function blockField({ day, block }) {
   const blocks = day ? data.todos().blocks(day).filter((one) => one.end > one.start) : [];
@@ -143,6 +156,21 @@ function editSheet(item) {
     ${noteField(task.note)}
     ${task.repeat ? '<p><small>The words, the time and the category change on all of its days. A new day moves only this one.</small></p>' : ''}
     <footer><button type="button" class="btn" data-todo-do="delete">Delete</button><button type="button" class="btn" data-todo-do="toggle">${isDone ? 'Not done' : 'Done'}</button><button class="btn primary">Save</button></footer></form>`);
+}
+
+/** `event` is null for a new one. */
+function eventSheet(event, day) {
+  const { text = '', note = '', repeat } = event?.task ?? {};
+  const isWhole = !event || isAllDay(event);
+  openSheet(event ? 'Edit event' : 'New event', `<form class="edit-todo" data-todo-form="save-event" ${event ? `data-id="${event.task.id}"` : ''} data-day="${day}">
+    ${field('Name', 'text', { value: text, required: true, attrs: `maxlength="${MAX_LETTERS.TEXT}" autocomplete="off"` })}
+    <div class="pair">${field('Day', 'day', { type: 'date', value: day, required: true })}${checkbox('all-day', 'All day', isWhole)}</div>
+    <fieldset class="pair times" ${isWhole ? 'disabled' : ''}>${timeFields(event ?? {}, 'You can leave it empty')}</fieldset>
+    ${repeatField(event?.task ?? {}, day)}
+    ${categoryField(event ? event.category : categoryOf(at.filter))}
+    ${noteField(note)}
+    ${repeat ? `<div>${checkbox('only-one', 'Change only this one', false)}<p><small>Without it the name, the time, the category and the note change on all of them. A new day or another repeat counts from this one on.</small></p></div>` : ''}
+    <footer>${event ? '<button type="button" class="btn" data-todo-do="delete">Delete</button>' : ''}<button class="btn primary">Save</button></footer></form>`);
 }
 
 const deleteSheet = (item) => openSheet('Delete', `<p>“${esc(item.task.text)}” repeats. What do you want to delete?</p><footer data-id="${item.task.id}" data-day="${item.day}">
@@ -204,6 +232,8 @@ function categorySheet(category) {
 
 const actions = {
   edit: (el) => { const item = itemOf(el); if (item) editSheet(item); },
+  'new-event': ({ dataset }) => eventSheet(null, dataset.day),
+  'edit-event': (el) => { const event = itemOf(el); if (event) eventSheet(event, event.day); },
   toggle(el) { const item = itemOf(el); closeSheet(); return doing(data.tick(item, !item.isDone)); },
   async delete(el) {
     const item = itemOf(el);
@@ -264,6 +294,20 @@ const forms = {
     closeSheet();
     if (!isSameRepeat(item.task, row)) sayFirstDay(row);
     await doing(data.save(item, row));
+  },
+  async 'save-event'(values, form) {
+    const { id, day: oldDay } = form.dataset;
+    const event = id ? data.todos().find(id, oldDay) : null;
+    if (id && !event) throw new Error('This event was deleted or moved on another device.');
+    const [text, day] = [clean(values.get('text')), values.get('day')];
+    if (!text) throw new Error('Write a name first.');
+    const times = values.has('all-day') ? { time: null, minutes: null } : chosenTimes(values);
+    const row = { text, note: clean(values.get('note')), day, ...chosenRepeat(values), ...times, is_event: true, category_id: await chosenCategory(values, form) };
+    const isOnlyOne = values.has('only-one');
+    closeSheet();
+    if (!isOnlyOne) sayFirstDay(row);
+    if (!event) return doing(data.addTask(row));
+    await doing(isOnlyOne ? data.saveOnly(event, row) : data.save(event, row, true));
   },
   async 'save-category'(values, form) {
     const name = clean(values.get('name'));
@@ -356,13 +400,14 @@ function listen() {
       if (target.checked) pop(target.dataset.key.replace('tick:', ''));
       doing(data.tick(item, target.checked)).catch(problem);
     }
+    if (target.name === 'all-day') target.form.querySelector('.times').disabled = target.checked;
     if (target.name === 'weekday') target.closest('.weekdays').removeAttribute('data-follows');
     if (target.matches('.edit-todo [name=day]') && isDay(target.value)) {
       for (const box of target.form.querySelectorAll('.weekdays[data-follows] input')) box.checked = Number(box.value) === weekdayOf(target.value);
     }
-    if (target.dataset.todoChange === 'todos-only') {
-      at.isTodosOnly = target.checked;
-      keptTodosOnly.save(target.checked);
+    if (target.dataset.todoChange === 'hide-blocks') {
+      at.areBlocksHidden = target.checked;
+      keptHidden.save(target.checked);
       draw();
     }
     if (target.dataset.todoChange === 'filter') {

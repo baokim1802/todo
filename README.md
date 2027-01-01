@@ -3,13 +3,14 @@
 A to-do list for the web and iPhone, in your own [Supabase](https://supabase.com) project. The diary, a project of its own, shows the same list:
 what you add or tick in one of them is in the other one too.
 
-- **Today:** your day in time blocks, a Pomodoro timer, and the to-dos that have no time (below)
-- **Week:** the to-dos and time blocks of a week. On a computer the seven days, Monday first, with a note below each day. On a phone one day, with the week on top and a field at the bottom to add something fast
-- **Calendar:** the to-dos and time blocks of a month. Press a day to see its list beside the month
+- **Today:** your events, your day in time blocks, a Pomodoro timer, and the to-dos that have no time (below)
+- **Week:** the events, to-dos and time blocks of a week. On a computer the seven days, Monday first, with a note below each day. On a phone one day, with the week on top and a field at the bottom to add something fast
+- **Calendar:** the events, to-dos and time blocks of a month. Press a day to see its list beside the month
 - **Someday:** for things without a day
 - **Stats:** how much of what you planned is done, for a week, a month, a year or all years, with your days in a row, your best weekday, your categories and what repeats
 - **One to-do:** press the box to tick it, and it becomes the snack of your theme. Press the words to change them, or to add a day, a time, a category, a note, or how often it repeats
 - **Moving:** drag a to-do up, down, or to another day. On a phone hold it for a moment first
+- **Events:** a birthday or an anniversary for the whole day, or the dentist at a time. They have no box to tick (below)
 - **Repeating:** every day, Monday to Friday, every week on the weekdays you choose (like Tuesday, Wednesday and Friday), every month or year. Other weekdays count from the day you opened. On the 31st, a shorter month uses its last day. Deleting asks if you mean only this day or also all later ones. A new day moves only this one
 - **Left from before:** what you did not finish shows again, with a button that moves all of it to today. To-dos that repeat are not in it
 - **Categories:** make your own, each with any color you like, and show only one of them with the list at the top. In **Settings → Categories** press one to change its name or color, or to delete it. The form shows your colors, and a **+** for any other color. Press the chosen color again to change it, or **Remove colors** to take some out of the row; categories that have such a color keep it until you change them. Each device remembers the colors you picked there before, until you sign out
@@ -19,17 +20,26 @@ what you add or tick in one of them is in the other one too.
 
 It has no reminders: an iPhone gets notifications only from a server, and this app has none. The bell of the timer rings only while the page is open.
 
+## Events
+
+- **New event** is in Today, Week and Calendar, and in the diary beside a page. It has a name, a day, **All day** or a time, and if you like a repeat, a category and a note. The end of the time can stay empty. For a birthday choose **Every year**
+- An event has no box to tick. It does not count in Stats and is never left from before
+- Events for the whole day are at the top of the day. Those with a time are between the time blocks in Today and Week, and at the top of the day in Calendar
+- **Changing one that repeats:** a new name, time, category or note changes all of them. A new day or another repeat counts from the one you opened on. **Change only this one** changes nothing else
+- An event is on one day and ends by midnight. For a trip of three days let it repeat every day, and delete the later ones on the day after it
+- The diary shows the events in its To-do screen, in both of its calendars, and beside a page. Like to-dos they are not locked
+
 ## Time blocks and the timer
 
 - **A time block** is a part of the day for one thing, like "Study, 3:30 to 5:00 PM". It has a box to tick, and it can repeat like a to-do. Without an end it is a moment, like "Wake up". Its color is the color of its category. A block ends by midnight
 - **To-dos** go into a block (drag them, or press the words and choose the block) or stay in **Any time**. When a block is over, the app asks where its open to-dos go
-- **Pomodoros:** in a block with the timer it runs 25 minutes of work and 5 of break, with a long break of 15 after four. Only as many as fit before the end of the block, one small drink (a daisy in Roses) for each. After the last one the block is ticked
-- **Start by itself:** the block and every next Pomodoro start alone, while Today is open. Without it, each one waits for Start. Each device keeps its own choice: it is on for a computer and off for a phone, so only one of them counts
+- **A block never moves by itself.** It changes only when you open it and give it another time
+- **Pomodoros:** press **Start a Pomodoro** in Today when you are ready, in a block or in your free time. Nothing starts by itself. It runs 25 minutes, then a break of 5, or a long one of 15 after four. After the break it waits until you press Start again, and it goes on until you press Stop, also after the end of the block. **Focus** beside a to-do starts one for that to-do
+- Each finished Pomodoro is one small drink (a daisy in Roses) at its block. It belongs to the block in which you started it. The timer never ticks a block
 - **Bell and Notification:** the bell needs one press on the page first, because browsers do not allow sound before that. A notification shows when you are in another window
-- **15 min late** makes the block of now longer and moves what comes after it, only today. A free time takes up the delay. A block with a **fixed time** never moves, and the one before it gets shorter
 - **Another time on one day:** open a block that repeats and choose "Change the time only on this day"
 - When the page is closed or the computer sleeps at the end of a Pomodoro, the timer stops and that one is not counted
-- Blocks are in Today, Week, Calendar and Stats. **To-dos only** hides them in Week and Calendar, and each device keeps its own choice. The diary shows only the to-dos, also those that are in a block
+- Blocks are in Today, Week, Calendar and Stats. **Hide time blocks** hides them in Week and Calendar, and each device keeps its own choice. The diary shows only the events and the to-dos, also those that are in a block
 
 **Your to-dos are not locked.** They are normal text in your database. Other people cannot reach them without your sign-in, but someone who gets into
 your Supabase account can read them, and so can someone who uses your unlocked phone or computer.
@@ -88,7 +98,7 @@ The answer is like `{"added": 2, "day": "2026-12-31", "message": "2 to-dos added
 |---|---|
 | `npm start` | Build the site and open it at http://localhost:4346 |
 | `npm run dev` | The whole app with a local test database in Docker. Nothing reaches your real to-dos |
-| `npm test` | Tests of the days, the blocks, the Pomodoros, the statistics, the database (needs Docker) and the shared files |
+| `npm test` | Tests of the days, the events, the blocks, the statistics, the database (needs Docker) and the shared files |
 | `npm run share` | Copy the files that this app and the diary share, in both directions |
 | `npm run build` | Build the site into `dist/` |
 
@@ -107,14 +117,14 @@ app/
   todo-ui.js          shows the to-dos, and does what their buttons, pop-ups and dragging do
   todo-views.js       the screens as HTML; todo.css is their design
   todo-data.js        the to-dos on this device, the changes, and keeping in step with the database
-  todo-list.js        which to-dos are on which day
+  todo-list.js        which to-dos, events and blocks are on which day
   todo-stats.js       the numbers of the statistics
   todo-rules.js       names and limits
   app.js, app.css     only for this app: the sign-in, the top bar and Settings
   shortcut.js         only for this app: the key for an iPhone shortcut
   today.js, today.css only for this app: the Today screen
   timer.js, clock.js  only for this app: the Pomodoro timer, and its clock that also ticks in a hidden tab
-  plan.js             only for this app: how many Pomodoros fit, and what moves when you are late
+  plan.js             only for this app: the lengths of the Pomodoros, and which block is now
 supabase/schema.sql   tables, privacy rules and the function for the shortcut; safe to run again
 scripts/share.js      copies the shared files
 scripts/make-icons.js draws the app icon (app/icon-*.png). It uses the drawings of the diary

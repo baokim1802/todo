@@ -54,14 +54,17 @@ alter table public.todo_tasks drop constraint if exists todo_tasks_weekdays;
 alter table public.todo_tasks add  constraint todo_tasks_weekdays check (weekdays is null or (cardinality(weekdays) between 1 and 7 and weekdays <@ array[0, 1, 2, 3, 4, 5, 6]));
 
 -- A time block of the day, like "Study, 15:30, 90 minutes", is a row here too. It has "minutes"; a to-do has none.
-alter table public.todo_tasks add column if not exists minutes   int;                            -- 0: a moment, like "Wake up"
-alter table public.todo_tasks add column if not exists has_timer boolean not null default false; -- the Pomodoro timer runs in this block
-alter table public.todo_tasks add column if not exists is_fixed  boolean not null default false; -- stays at its time when the day runs late
-alter table public.todo_tasks add column if not exists block_id  uuid;                           -- the block that a to-do is in
+alter table public.todo_tasks add column if not exists minutes  int;  -- 0: a moment, like "Wake up"
+alter table public.todo_tasks add column if not exists block_id uuid; -- the block that a to-do is in
 alter table public.todo_tasks drop constraint if exists todo_tasks_minutes;
 alter table public.todo_tasks add  constraint todo_tasks_minutes check (minutes is null or (minutes between 0 and 1440 and day is not null and time is not null and block_id is null));
 alter table public.todo_tasks drop constraint if exists todo_tasks_block;
 alter table public.todo_tasks add  constraint todo_tasks_block foreign key (user_id, block_id) references public.todo_tasks (user_id, id);
+
+-- An event, like a birthday or the dentist, is a row here too. Without a time it is for the whole day.
+alter table public.todo_tasks add column if not exists is_event boolean not null default false;
+alter table public.todo_tasks drop constraint if exists todo_tasks_event;
+alter table public.todo_tasks add  constraint todo_tasks_event check (not is_event or (day is not null and done_on is null and block_id is null and (time is null) = (minutes is null)));
 
 -- What happened to a repeating to-do on one of its days.
 create table if not exists public.todo_marks (

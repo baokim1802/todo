@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { addDays } from '../app/dates.js';
 import { PERIOD, REPEAT, STATE, colorOf } from '../app/todo-rules.js';
-import { breakAfter, blockAt, fits, shift } from '../app/plan.js';
-import { MIDNIGHT, comesOn, createList, firstDayOf, isSameRepeat, toMinutes, toTime } from '../app/todo-list.js';
+import { blockAt, breakAfter } from '../app/plan.js';
+import { comesOn, createList, firstDayOf, isSameRepeat, toMinutes, toTime } from '../app/todo-list.js';
 import { daysInARow, partsOf, statsOf, stepPeriod, timesInARow } from '../app/todo-stats.js';
 
 const MONDAY = '2026-12-28';
@@ -162,15 +162,8 @@ test('times in a row leave out the days without the block, and today until it is
 
 // ---------- Pomodoros ----------
 
-const fitsIn = (minutes) => fits(0, minutes, 0, false);
-test('how many Pomodoros fit into a block', () => {
-  assert.deepEqual([0, 20, 25, 50, 55, 60, 90, 115, 120, 153, 155].map(fitsIn), [0, 0, 1, 1, 2, 2, 3, 4, 4, 4, 5]);
-  assert.equal(fits(0.5, 25, 0, false), 1, 'a start some seconds late still fits');
-});
 test('after four Pomodoros comes the long break', () => {
   assert.deepEqual([1, 2, 3, 4, 5, 8].map(breakAfter), [5, 5, 5, 15, 5, 15]);
-  assert.equal(fits(100, 140, 4, true), 1);
-  assert.equal(fits(100, 130, 4, true), 0);
 });
 test('of two blocks at the same time, the open one and then the later one is now', () => {
   const at = (tasks, time) => blockAt(listOf(tasks).blocks(TODAY), toMinutes(time))?.task.text ?? null;
@@ -180,25 +173,30 @@ test('of two blocks at the same time, the open one and then the later one is now
   assert.equal(at([rest], '23:00'), null);
 });
 
-// ---------- running late ----------
+// ---------- events ----------
 
-/** The times after the first block got 15 minutes longer. */
-function late(tasks) {
-  const blocks = listOf(tasks).blocks(TODAY);
-  const { moves, wall } = shift(blocks, blocks[0], 15);
-  return { moved: moves?.map(({ item, start, end }) => `${item.task.text} ${toTime(start)}-${end === MIDNIGHT ? '24:00' : toTime(end)}`) ?? null, wall: wall?.task.text ?? null };
-}
-test('running late moves the blocks that follow, until a free time takes it up', () => {
-  assert.deepEqual(late([block('Study', '15:30', '17:00'), block('Chinese', '17:00', '18:00'), block('Dinner', '18:10', '18:30'), block('Diary', '20:00', '20:15')]).moved, ['Study 15:30-17:15', 'Chinese 17:15-18:15', 'Dinner 18:15-18:35']);
+const event = (text, values) => task({ text, is_event: true, minutes: null, ...values });
+const meeting = (text, from, to, values) => block(text, from, to, { is_event: true, ...values });
+test('events come before the day starts, and then in the order of their time', () => {
+  const list = listOf([meeting('Dentist', '15:00', '16:00'), event('Birthday'), meeting('Doctor', '09:30', '09:30'), task({ text: 'milk' }), block('Study', '10:00', '11:00')]);
+  assert.deepEqual(list.events(TODAY).map(({ task: { text }, start, end }) => [text, start, end]), [['Birthday', null, null], ['Doctor', 570, 570], ['Dentist', 900, 960]]);
+  assert.deepEqual([texts(list.on(TODAY)), texts(list.blocks(TODAY))], [['milk'], ['Study']]);
+  assert.deepEqual(list.events(MONDAY), []);
 });
-test('a fixed block stays, and the one before it gets shorter', () => {
-  const call = block('Call', '21:30', '22:30', { is_fixed: true });
-  const study = block('Study', '20:00', '21:00');
-  assert.deepEqual(late([study, block('Shower', '21:00', '21:30'), call, block('Rest', '22:30', '23:00')]), { moved: ['Study 20:00-21:15', 'Shower 21:15-21:30'], wall: 'Call' });
-  assert.deepEqual(late([study, block('Shower', '21:00', '21:30', { minutes: 15 }), block('Tea', '21:15', '21:30'), call]), { moved: null, wall: 'Call' });
+test('a birthday comes every year, and a day that was taken out does not', () => {
+  const birthday = event('Birthday', { repeat: REPEAT.YEAR, day: '1990-05-12' });
+  const list = listOf([birthday], [mark(birthday, '2028-05-12', STATE.SKIPPED)]);
+  assert.deepEqual(['2027-05-12', '2027-05-13', '2028-05-12'].map((day) => list.events(day).length), [1, 0, 0]);
+  assert.equal(list.find(birthday.id, '2027-05-12').start, null);
 });
-test('running late leaves out what is done or runs beside the block, and stops at midnight', () => {
-  assert.deepEqual(late([block('Study', '15:30', '17:00'), block('Music', '15:30', '18:00'), block('Call', '16:00', '16:30', { is_fixed: true }), block('Chinese', '17:00', '18:00', { done_on: TODAY }), block('Walk', '17:00', '17:30')]).moved, ['Study 15:30-17:15', 'Walk 17:15-17:45']);
-  assert.deepEqual(late([block('Read', '23:00', '23:30'), block('Sleep', '23:30', '23:30')]).moved, ['Read 23:00-23:45', 'Sleep 23:45-23:45']);
-  assert.deepEqual(late([{ ...block('Read', '23:00', '23:30'), minutes: 60 }]).moved, ['Read 23:00-24:00']);
+test('events are never left from before, and do not count in the statistics', () => {
+  const list = listOf([event('Birthday', { repeat: REPEAT.YEAR, day: '1990-12-28' }), meeting('Dentist', '15:00', '16:00', { day: MONDAY }), task({ day: MONDAY, done_on: MONDAY })]);
+  assert.deepEqual(list.leftBefore(TODAY), []);
+  assert.equal(list.firstDay(), MONDAY);
+  const stats = statsOf(list, PERIOD.ALL, TODAY, TODAY);
+  assert.deepEqual([stats.planned, stats.done, stats.fullDays, stats.blocks.length, stats.repeating.length, stats.bars.length], [1, 1, 1, 0, 0, 1]);
+});
+test('a to-do is never inside an event', () => {
+  const dentist = meeting('Dentist', '15:00', '16:00');
+  assert.equal(listOf([dentist, task({ block_id: dentist.id })]).on(TODAY)[0].block, null);
 });
