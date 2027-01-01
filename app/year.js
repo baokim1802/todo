@@ -45,7 +45,7 @@ function yearView(at) {
   const months = MONTHS.map(month).join('');
   const names = [...data.todos().categories, null].filter((one) => categories.has(one?.id ?? null)).map((one) => `<li>${hasHeart(one) ? yearSign(one) : roundDot(one)}${one ? esc(one.name) : 'No category'}</li>`).join('');
   return `<div class="page year-page"><div class="top"><h1>${year}</h1>${filterField(at)}${chosen === null ? '' : '<button class="btn" data-todo-do="this-year">This year</button>'}${step('back', 'step-year', 'The year before')}${step('next', 'step-year', 'The year after')}</div>
-    <div class="year-grid"><div class="months">${months}</div>${names ? `<aside class="note color-names"><h3>What the dots mean</h3><ul>${names}</ul></aside>` : ''}</div></div>`;
+    <div class="year-grid"><div class="months">${months}</div>${names ? `<aside class="note color-names" aria-label="What the dots mean"><ul>${names}</ul></aside>` : ''}</div></div>`;
 }
 
 function showYear(year) {
