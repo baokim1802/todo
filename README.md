@@ -164,11 +164,20 @@ curl -X POST https://<project>.supabase.co/rest/v1/rpc/todo_add \
 The answer is like `{"added": 2, "day": "2026-12-31", "message": "2 to-dos added for tomorrow."}`. When something is wrong nothing is added, and `message` says why.
 "Today" is worked out for the time zone of the device where you last opened **Settings → iPhone shortcut**.
 
+### 5. Linux computer (optional)
+
+`npm run app` puts **To-do** in the app menu. It opens in a window of its own, and its files come from this computer and not from the website. It needs Google Chrome, but Chrome itself does not have to be open.
+
+- It counts as a new device: sign in once
+- **A new version:** run `npm run app` again, then close the app and open it again. Do the same after you move this folder or install another Node
+- **Remove it:** delete `~/.local/share/applications/my-todo.desktop` and the folder `~/.local/share/my-todo`. That folder has the sign-in and what was not sent yet
+
 ## Commands
 
 | Command | What it does |
 |---|---|
 | `npm start` | Build the site and open it at http://localhost:4346 |
+| `npm run app` | Put the app in the app menu of this Linux computer, or update it there |
 | `npm run dev` | The whole app with a local test database in Docker. Nothing reaches your real to-dos |
 | `npm test` | Tests of the days, the events, the blocks, the weekly schedule and the events as lines of text, the statistics, the database (needs Docker) and the shared files |
 | `npm run share` | Copy the files that this app and the diary share, in both directions |
@@ -180,7 +189,7 @@ Both apps are built alone on GitHub, so each one has its own copy of the shared 
 check in both projects. A test finds copies that are different. The diary has to be in the folder next to this one, `../diary`.
 
 - **At home here:** `app/todo*` and `supabase/schema.sql` (in the diary it is `supabase/todo.sql`)
-- **At home in the diary:** the look (`base.css`, `themes.css`, `fonts.css`, the pictures and fonts), `parts.js`, `dates.js`, `boxes.js`, `looks.js`, `first.js`, `supa.js`, `sign-in.js`, `sw.js`, `scripts/build.js`, `tests/local-supabase.js` and the publishing workflow
+- **At home in the diary:** the look (`base.css`, `themes.css`, `fonts.css`, the pictures and fonts), `parts.js`, `dates.js`, `boxes.js`, `looks.js`, `first.js`, `supa.js`, `sign-in.js`, `sw.js`, `scripts/build.js`, `scripts/desktop.js`, `tests/local-supabase.js` and the publishing workflow
 
 ## Layout
 

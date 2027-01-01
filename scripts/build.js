@@ -10,12 +10,12 @@ import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const OUT = join(ROOT, 'dist');
 const CONFIG = join(ROOT, 'supabase.config.json'); // not in git: without it, each device asks for the address once
-export const { port: PORT } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).config;
+export const { name: NAME, config: { port: PORT, appPort: APP_PORT } } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
 const CONFIG_FILE = 'config.js';
 const ALLOWED = 'https://*.supabase.co'; // the database address that index.html lets the page talk to
 
-function readConfig() {
+export function readConfig() {
   if (!existsSync(CONFIG)) return null;
   const { url, publishableKey } = JSON.parse(readFileSync(CONFIG, 'utf8'));
   return url && publishableKey ? { url, publishableKey } : null;
@@ -54,7 +54,7 @@ export function serve(port = PORT, out = OUT) {
     res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
     res.end(readFileSync(file));
   });
-  return new Promise((resolve) => server.listen(port, '127.0.0.1', () => resolve(server)));
+  return new Promise((resolve, reject) => server.on('error', reject).listen(port, '127.0.0.1', () => resolve(server)));
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

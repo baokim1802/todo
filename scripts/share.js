@@ -18,7 +18,7 @@ const same = (path) => [path, path];
 /** The shared files: { from, to }, as whole paths. */
 export function sharedFiles() {
   const pictures = readdirSync(join(DIARY, 'app')).filter(isPicture);
-  const fromDiary = [...[...LOOK, ...pictures].map((name) => same(`app/${name}`)), same('scripts/build.js'), same('tests/local-supabase.js'), same('.github/workflows/pages.yml')];
+  const fromDiary = [...[...LOOK, ...pictures].map((name) => same(`app/${name}`)), same('scripts/build.js'), same('scripts/desktop.js'), same('tests/local-supabase.js'), same('.github/workflows/pages.yml')];
   const own = readdirSync(join(TODO, 'app')).filter((name) => name.startsWith('todo'));
   const fromHere = [...own.map((name) => same(`app/${name}`)), ['supabase/schema.sql', 'supabase/todo.sql']];
   return [
