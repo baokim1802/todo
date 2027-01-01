@@ -1,21 +1,31 @@
-// The Year screen: twelve small months with a dot for each event. Pointing at a day shows the names, and pressing it opens its events.
+// The Year screen: twelve small months with a dot for each event, or a small heart for an anniversary. Pointing at a day shows the icons and names, and pressing it opens its events.
 import { daysInMonth, monthKey, monthName, showDay, sinceMonday, today, weekOf, yearOf } from './dates.js';
 import { closeSheet, esc, openSheet } from './parts.js';
 import * as data from './todo-data.js';
+import { ICON, iconOf } from './todo-icons.js';
 import { VIEW } from './todo-rules.js';
 import { draw, look } from './todo-ui.js';
-import { eventsOn, filterField, fullName, planLines, planMarks, roundDot, step } from './todo-views.js';
+import { categoryIcon, eventsOn, filterField, fullName, planLines, roundDot, step, tint } from './todo-views.js';
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
+const MAX_MARKS = 3; // more would not fit on a day
 
 let chosen = null; // the year you chose, or null for this year
 const shownYear = () => chosen ?? yearOf(today());
 
 const daysOf = (key) => Array.from({ length: daysInMonth(...key.split('-').map(Number)) }, (_, i) => `${key}-${String(i + 1).padStart(2, '0')}`);
 
+const hasHeart = (category) => Boolean(category) && iconOf(category) === ICON.HEART;
+/** The icon of a category in its color. The heart is always red. */
+const yearSign = (category) => categoryIcon(iconOf(category), `year-sign ${hasHeart(category) ? 'heart' : tint(category)}`);
+/** What stands below the number of a day: a heart or a dot for each event. */
+const dayMark = ({ category }) => (hasHeart(category) ? yearSign(category) : `<i class="event ${tint(category)}"></i>`);
+/** An event in the names of a day. One without a category has a dot. */
+const dayName = ({ task, category }) => `<span>${category ? yearSign(category) : roundDot(category)}${esc(task.text)}</span>`;
+
 function dayCell(day, events) {
   const names = events.map(fullName).join(', ');
-  return `<button class="${day === today() ? 'today' : ''}" data-todo-do="year-day" data-day="${day}" aria-label="${showDay(day)}${names ? `: ${names}` : ''}"><b>${Number(day.slice(8))}</b>${planMarks(events)}${names ? `<span class="day-names">${events.map(({ task, category }) => `<span>${roundDot(category)}${esc(task.text)}</span>`).join('')}</span>` : ''}</button>`;
+  return `<button class="${day === today() ? 'today' : ''}" data-todo-do="year-day" data-day="${day}" aria-label="${showDay(day)}${names ? `: ${names}` : ''}"><b>${Number(day.slice(8))}</b>${names ? `<span class="plan-marks">${events.slice(0, MAX_MARKS).map(dayMark).join('')}</span><span class="day-names">${events.map(dayName).join('')}</span>` : ''}</button>`;
 }
 
 function yearView(at) {
@@ -33,7 +43,7 @@ function yearView(at) {
     return `<section class="small-month ${key === monthKey(today()) ? 'now' : ''}"><h2><button data-todo-do="open-month" data-month="${key}">${monthName(number)}</button></h2><div class="small-days">${letters}${'<i></i>'.repeat(sinceMonday(days[0]))}${cells.join('')}</div></section>`;
   };
   const months = MONTHS.map(month).join('');
-  const names = [...data.todos().categories, null].filter((one) => categories.has(one?.id ?? null)).map((one) => `<li>${roundDot(one)}${one ? esc(one.name) : 'No category'}</li>`).join('');
+  const names = [...data.todos().categories, null].filter((one) => categories.has(one?.id ?? null)).map((one) => `<li>${hasHeart(one) ? yearSign(one) : roundDot(one)}${one ? esc(one.name) : 'No category'}</li>`).join('');
   return `<div class="page year-page"><div class="top"><h1>${year}</h1>${filterField(at)}${chosen === null ? '' : '<button class="btn" data-todo-do="this-year">This year</button>'}${step('back', 'step-year', 'The year before')}${step('next', 'step-year', 'The year after')}</div>
     <div class="year-grid"><div class="months">${months}</div>${names ? `<aside class="note color-names"><h3>What the dots mean</h3><ul>${names}</ul></aside>` : ''}</div></div>`;
 }

@@ -6,7 +6,7 @@ what you add or tick in one of them is in the other one too.
 - **Today:** your events, your day in time blocks, a Pomodoro timer, and the to-dos that have no time (below)
 - **Week:** the events, to-dos and time blocks of a week. On a computer the seven days, Monday first, with a note below each day. On a phone one day, with the week on top and a field at the bottom to add something fast
 - **Month:** the events, to-dos and time blocks of a month. Press a day to see its list beside the month
-- **Year:** twelve small months with only the events, as dots in the color of their category. Beside them stands what the dots mean. At most three dots fit on a day. Point at a day to see the names. Press it for a pop-up with its events, where you can open each one, or go to this day, its week or its month
+- **Year:** twelve small months with only the events, as dots in the color of their category. An anniversary, or any other category with the heart icon, has a small red heart instead. Beside them stands what the dots mean. At most three fit on a day. Point at a day to see the icons and the names. Press it for a pop-up with its events, where you can open each one, or go to this day, its week or its month
 - **Inbox:** for things without a day
 - **Scrolling to now:** Week and Month open at the block or event of now, and Year at this month. In Month on a phone nothing moves, so that you still see the month
 - **Stats:** how much of what you planned is done, for a week, a month, a year or all years, with your days in a row, your best weekday, your categories, what repeats, and the time of your Pomodoros (below)
