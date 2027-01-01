@@ -6,6 +6,7 @@ import { ask, closeSheet, esc, openSheet, toast } from './parts.js';
 import { newKey, removeKey, shortcutSheet } from './shortcut.js';
 import { chooseConnection, readHash, setupLink, signIn } from './sign-in.js';
 import { HTTP, createClient } from './supa.js';
+import { saveText, textSheet } from './text-sheet.js';
 import * as timer from './timer.js';
 import * as todayScreen from './today.js';
 import { VIEW } from './todo-rules.js';
@@ -33,6 +34,8 @@ function show() {
 const settingsSheet = () => openSheet('Settings', `<div class="settings">
   ${lookSettings()}
   ${settingsPart('Categories', '<button class="btn" data-todo-do="categories">Names and colors</button>')}
+  ${settingsPart('Weekly schedule', '<button class="btn" data-do="text" data-kind="weekly">Change it as text</button>')}
+  ${settingsPart('Birthdays', '<button class="btn" data-do="text" data-kind="yearly">Change them as text</button>')}
   ${settingsPart('iPhone shortcut', '<button class="btn" data-do="shortcut">Set it up</button>')}
   ${settingsPart('Devices', '<button class="btn" data-do="copy-link">Add a device</button>')}
   ${settingsPart(`This device: ${esc(db.user.email)}`, '<button class="btn" data-do="sign-out">Sign out</button>')}</div>`);
@@ -40,6 +43,8 @@ const settingsSheet = () => openSheet('Settings', `<div class="settings">
 const actions = {
   close: closeSheet,
   settings: settingsSheet,
+  text: textSheet,
+  'save-text': saveText,
   shortcut: () => shortcutSheet(db, connection.load()),
   'new-key': () => newKey(db, connection.load()),
   'remove-key': () => removeKey(db, connection.load()),

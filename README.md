@@ -15,6 +15,8 @@ what you add or tick in one of them is in the other one too.
 - **Left from before:** what you did not finish shows again, with a button that moves all of it to today. To-dos that repeat are not in it
 - **Categories:** make your own, each with any color you like, and show only one of them with the list at the top. In **Settings → Categories** press one to change its name or color, or to delete it. The form shows your colors, and a **+** for any other color. Press the chosen color again to change it, or **Remove colors** to take some out of the row; categories that have such a color keep it until you change them. Each device remembers the colors you picked there before, until you sign out
 - **Without internet** everything works too. The changes wait on the device and are sent later. When two devices change different things of one to-do, both are kept; when they change the same thing, the last one that is sent wins
+- **Weekly schedule as text:** add or change all your repeating time blocks and meetings at once, in **Settings → Weekly schedule** (below)
+- **Birthdays as text:** add or change all birthdays and anniversaries at once, in **Settings → Birthdays** (below)
 - **iPhone shortcut:** add to-dos by typing or speaking, without opening the app (below)
 - **Themes and fonts:** the same ones as in the diary. Each device keeps its own choice
 
@@ -40,6 +42,39 @@ It has no reminders: an iPhone gets notifications only from a server, and this a
 - **Another time on one day:** open a block that repeats and choose "Change the time only on this day"
 - When the page is closed or the computer sleeps at the end of a Pomodoro, the timer stops and that one is not counted
 - Blocks are in Today, Week, Calendar and Stats. **Hide time blocks** hides them in Week and Calendar, and each device keeps its own choice. The diary shows only the events and the to-dos, also those that are in a block
+
+## The weekly schedule as text
+
+**Settings → Weekly schedule** shows every time block, and every event with a time, that repeats on days of the week. Each one is a line.
+Paste a whole schedule there, or change some lines, and press Save. It says first how many are new, changed and removed.
+
+```
+every day 8:30am Wake up #Routine
+mon-fri 9:15am-11:00am Deep work #Work
+tue wed fri 4:30pm-5:30pm event: Meeting #Work
+```
+
+- **Days:** `every day`, `mon-fri`, or days like `tue wed fri`
+- **Time:** like `9:15am-11:00am` or `16:30-17:30`. With only one time it is a moment, like “Wake up”
+- **`event:`** before the name makes an event, without a box to tick
+- **`#Category`** at the end, if you like. One that you do not have yet is made, with a color that you can change in **Settings → Categories**
+- **A new line** starts today. **A line that you remove** is gone from today on, and the days before stay. What you ticked today stays too
+- **A line that you change** keeps its note and its to-dos. A new name, time or category counts for all of its days, also those before. Other weekdays count from today on
+- To-dos, whole days, birthdays and what does not repeat every week are not in the text, and stay as they are
+
+## Birthdays and anniversaries as text
+
+**Settings → Birthdays** works in the same way for the events that come every year for the whole day:
+
+```
+May 12 Birthday of Anna #Family
+Aug 30 Wedding anniversary #Family
+```
+
+- **Date:** like `May 12`, `12 May` or `5/12`, the month first. With a year, like `May 12 1990`, it is also in the calendar of the years since then. The text does not show that year again, but it is kept
+- **A new line** without a year starts on the next day it comes. **A line that you remove** is gone from today on. **A line that you change** changes in all years
+- February 29 comes on the 28th in other years
+- Events that come only once, or that have a time, are not in the text, and stay as they are
 
 **Your to-dos are not locked.** They are normal text in your database. Other people cannot reach them without your sign-in, but someone who gets into
 your Supabase account can read them, and so can someone who uses your unlocked phone or computer.
@@ -98,7 +133,7 @@ The answer is like `{"added": 2, "day": "2026-12-31", "message": "2 to-dos added
 |---|---|
 | `npm start` | Build the site and open it at http://localhost:4346 |
 | `npm run dev` | The whole app with a local test database in Docker. Nothing reaches your real to-dos |
-| `npm test` | Tests of the days, the events, the blocks, the statistics, the database (needs Docker) and the shared files |
+| `npm test` | Tests of the days, the events, the blocks, the weekly schedule and the birthdays as text, the statistics, the database (needs Docker) and the shared files |
 | `npm run share` | Copy the files that this app and the diary share, in both directions |
 | `npm run build` | Build the site into `dist/` |
 
@@ -124,6 +159,9 @@ app/
   shortcut.js         only for this app: the key for an iPhone shortcut
   today.js, today.css only for this app: the Today screen
   timer.js, clock.js  only for this app: the Pomodoro timer, and its clock that also ticks in a hidden tab
+  text-sheet.js       only for this app: the weekly schedule and the birthdays as text, in Settings
+  schedule-text.js, yearly-text.js  only for this app: read and write these two texts
+  text-lines.js       only for this app: what both texts have in common, and what is different in them
   plan.js             only for this app: the lengths of the Pomodoros, and which block is now
 supabase/schema.sql   tables, privacy rules and the function for the shortcut; safe to run again
 scripts/share.js      copies the shared files

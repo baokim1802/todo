@@ -43,13 +43,13 @@ function blockCard(block, at, items, { isNow }) {
   const inARow = task.repeat ? timesInARow(data.todos(), task, today()) : 0;
   const about = [hours(block), inARow > 1 ? `${inARow} in a row` : ''].filter(Boolean).join(' · ');
   const isOver = day < today() || (day === today() && block.end <= timer.minutesOf());
-  return `<li class="slot ${tint(block.category)} ${isNow ? 'is-now' : ''} ${isDone ? 'done' : ''}" data-id="${task.id}" data-day="${day}" data-drop="${day}" data-block="${task.id}" style="--length: ${isDone ? 0 : block.end - block.start}">
+  return `<li class="slot ${tint(block.category)} ${isNow ? 'is-now' : ''} ${isDone ? 'done' : ''}" data-id="${task.id}" data-day="${day}" ${hasLength(block) ? `data-drop="${day}" data-block="${task.id}"` : ''} style="--length: ${isDone ? 0 : block.end - block.start}">
     ${tickBox(block, at)}<button class="name" data-todo-do="edit-block">${esc(task.text)}</button>${treats(block, day, 'small')}
     <small class="hours">${about}${task.note ? icon('note', 'mark') : ''}</small>
-    ${isNow ? '' : `<ul class="todos">${inside.map((item) => row(item, at)).join('')}</ul>${!isDone && !isOver ? addForm(day, `Add to ${esc(task.text)}`, task.id) : ''}`}</li>`;
+    ${isNow || !hasLength(block) ? '' : `<ul class="todos">${inside.map((item) => row(item, at)).join('')}</ul>${!isDone && !isOver ? addForm(day, `Add to ${esc(task.text)}`, task.id) : ''}`}</li>`;
 }
-/** Something without a length, like "Wake up", or a to-do that has a time. */
-const moment = (item, at) => `<li class="moment ${item.isDone ? 'done' : ''}" data-id="${item.task.id}" data-day="${item.day}">${tickBox(item, at)}<button class="name" data-todo-do="${isBlock(item.task) ? 'edit-block' : 'edit'}">${esc(item.task.text)}</button><small>${showTime(startOf(item))}</small></li>`;
+/** A to-do that has a time. */
+const timedCard = (item, at) => `<li class="slot ${tint(item.category)} ${item.isDone ? 'done' : ''}" data-id="${item.task.id}" data-day="${item.day}" style="--length: 0">${tickBox(item, at)}<button class="name" data-todo-do="edit">${esc(item.task.text)}</button><small class="hours">${showTime(startOf(item))}${item.task.note ? icon('note', 'mark') : ''}</small></li>`;
 const startOf = (item) => item.start ?? toMinutes(item.task.time);
 /** An event that has a time. */
 const eventCard = (event) => `<li class="slot event ${tint(event.category)}" data-id="${event.task.id}" data-day="${event.day}" style="--length: 0">${icon('event', 'event-sign')}<button class="name" data-todo-do="edit-event">${esc(event.task.text)}</button><small class="hours">${hours(event)}${event.task.note ? icon('note', 'mark') : ''}</small></li>`;
@@ -61,7 +61,7 @@ function dayPart(at, day, blocks, events, items, current) {
   const all = [...events, ...blocks, ...items.filter((item) => item.task.time && !item.block)].sort((a, b) => startOf(a) - startOf(b));
   const show = (item) => {
     if (isEvent(item.task)) return eventCard(item);
-    return isBlock(item.task) && hasLength(item) ? blockCard(item, at, items, { isNow: item.task.id === current?.task.id }) : moment(item, at);
+    return isBlock(item.task) ? blockCard(item, at, items, { isNow: item.task.id === current?.task.id }) : timedCard(item, at);
   };
   const isEarly = (item) => {
     const end = item.end ?? startOf(item);
