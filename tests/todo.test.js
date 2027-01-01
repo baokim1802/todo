@@ -172,8 +172,17 @@ test('blocks and Pomodoros have their own statistics', () => {
   const list = listOf([study, task({ done_on: TODAY })], [mark(study, MONDAY, STATE.DONE)], [], [pomodoro(TODAY, study.id), pomodoro(MONDAY, study.id), pomodoro(TODAY, null)]);
   const stats = statsOf(list, PERIOD.WEEK, TODAY, TODAY);
   assert.deepEqual([stats.planned, stats.done, stats.repeating.length], [1, 1, 0]);
-  assert.deepEqual(stats.blocks.map(({ key, planned, done }) => [key.text, done, planned]), [['Study', 1, 3]]);
+  assert.deepEqual(stats.blocks.map(({ key, planned, done }) => [key, done, planned]), [['Study', 1, 3]]);
   assert.deepEqual(stats.pomodoros, [{ key: study.id, count: 2, minutes: 50 }, { key: null, count: 1, minutes: 25 }]);
+});
+test('blocks and repeating to-dos with the same name count as one, the ones done most often first', () => {
+  const [early, late] = [block('Meeting', '09:00', '10:00', { day: MONDAY }), block('Meeting', '14:00', '15:00', { day: TODAY })];
+  const [walk, lunch] = [block('Walk', '08:00', '08:30', { repeat: REPEAT.DAY, day: MONDAY }), block('Lunch', '12:00', '13:00', { day: TODAY, done_on: TODAY })];
+  const [before, after] = [task({ text: 'Water plants', repeat: REPEAT.DAY, day: MONDAY, until: MONDAY }), task({ text: 'Water plants', repeat: REPEAT.DAY, day: TODAY })];
+  const stats = statsOf(listOf([early, late, walk, lunch, before, after], [mark(before, MONDAY, STATE.DONE)]), PERIOD.WEEK, TODAY, TODAY);
+  const lines = (own) => own.map(({ key, planned, done }) => [key, done, planned]);
+  assert.deepEqual(lines(stats.blocks), [['Lunch', 1, 1], ['Walk', 0, 3], ['Meeting', 0, 2]]);
+  assert.deepEqual(lines(stats.repeating), [['Water plants', 1, 2]]);
 });
 test('the focus time of each day, and of one category', () => {
   const [study, work] = [{ id: 'study', name: 'Study', position: 1 }, { id: 'work', name: 'Work', position: 2 }];

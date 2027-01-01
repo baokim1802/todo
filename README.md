@@ -29,6 +29,9 @@ It has no reminders: an iPhone gets notifications only from a server, and this a
 
 - **Focus** is the time of your finished Pomodoros: all of it together, for each day, and for each time block. A Pomodoro has the category of its block, or else the one of its to-do, so the list of categories at the top works for it too
 - **Compared with before:** below the focus time, what is done and the full days stands how much more or less it is than in the week, month or year before. While a week, month or year still runs, only the same part of the one before counts, like Monday to Wednesday. It is not there for all years, or when there was nothing before
+- **Time blocks** and **What repeats** have one line for each name, also when it has other times on other days. The ones you did most often are first. A line shows a snack for each time it was planned, or a bar when there are more than 10
+- **Categories** is there when your to-dos are in more than one
+- On a large screen all of it is in view. A list that is too long scrolls in its own card
 - **Every day of the year** is in **Year**: one square for each day, with a stronger color the more to-dos you ticked. Point at a square, or press it on a phone, to see the day, what is done and the focus time
 
 ## Events

@@ -50,6 +50,8 @@ const minutesOf = (pomodoros) => pomodoros.reduce((sum, one) => sum + one.minute
 const count = (items) => ({ planned: items.length, done: items.filter((item) => item.isDone).length });
 const groups = (items, keyOf) => [...Map.groupBy(items, keyOf)].map(([key, own]) => ({ key, ...count(own) }));
 const byPlanned = (a, b) => b.planned - a.planned;
+/** Counts to-dos or blocks with the same name as one, like a meeting that has another time on Friday. The ones you did most often are first. `key` is the name. */
+const byName = (items) => groups(items, (item) => item.task.text).sort((a, b) => b.done / b.planned - a.done / a.planned || byPlanned(a, b));
 
 /**
  * The numbers of a period. Days that are still to come count in the bars, but not in the totals.
@@ -90,9 +92,9 @@ export function statsOf(list, period, day, today, isShown = () => true) {
     /** The weekday with the most done, as a number from 0 for Sunday, or null. */
     bestWeekday: weekdays[0]?.key ?? null,
     categories: groups(past, (item) => item.category).sort(byPlanned),
-    repeating: groups(past.filter((item) => item.task.repeat), (item) => item.task).sort(byPlanned),
+    repeating: byName(past.filter((item) => item.task.repeat)),
     /** The time blocks. They do not count in the numbers above. */
-    blocks: groups(blocks, (item) => item.task).sort(byPlanned),
+    blocks: byName(blocks),
     /** How many Pomodoros there were in each block, and their minutes: { key, count, minutes }. `key` is the id of the block, or null. */
     pomodoros: [...Map.groupBy(pomodoros, (one) => one.block_id)].map(([key, own]) => ({ key, count: own.length, minutes: minutesOf(own) })).sort((a, b) => b.minutes - a.minutes),
   };

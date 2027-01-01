@@ -10,6 +10,7 @@ import { daysInARow, periodBefore, statsOf } from './todo-stats.js';
 const MAX_SNACKS = 8; // more would not fit beside a title
 const FEW_SNACKS = 3; // on a day of the month or the week on a phone
 const WEEK_SNACKS = 5;
+const LINE_SNACKS = 10; // in a line of the statistics. Lines with more have a bar
 const MAX_LINES = 6; // events, to-dos and time blocks in one day of the month, more than fit. The last one fades out
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const DAY_AND_MONTH = { month: 'short', day: 'numeric' };
@@ -318,7 +319,13 @@ function yearSquares(days, now) {
   return `<div class="squares" role="img" aria-label="${busy.reduce((sum, one) => sum + one.done, 0)} done on ${plural(busy.length, 'day')}">${half(days.filter(isFirst))}${half(days.filter((one) => !isFirst(one)))}</div>
     <p class="key levels" aria-hidden="true">less${Array.from({ length: LEVELS + 1 }, (_, level) => `<i style="--strength: ${strength(level)}%"></i>`).join('')}more</p>`;
 }
-const line = (name, { planned, done }) => `<li><span class="name">${name}</span><span class="track" aria-hidden="true"><i style="width: ${percent(done, planned)}%"></i></span><small>${done} of ${planned}</small></li>`;
+const track = (part) => `<span class="track" aria-hidden="true"><i style="width: ${part}%"></i></span>`;
+const countSnacks = ({ planned, done }) => `<span aria-hidden="true">${snacks(Array.from({ length: planned }, (_, i) => ({ isDone: i < done })), LINE_SNACKS)}</span>`;
+/** A line for each count: its name, a snack for each time it was planned, and the numbers. All lines have a bar when one has too many snacks. */
+function countLines(counts, showName) {
+  const areFew = counts.every(({ planned }) => planned <= LINE_SNACKS);
+  return `<ul class="lines">${counts.map((one) => `<li><span class="name">${showName(one.key)}</span>${areFew ? countSnacks(one) : track(percent(one.done, one.planned))}<small>${one.done} of ${one.planned}</small></li>`).join('')}</ul>`;
+}
 /** Minutes as text: 80 -> "1 h 20 min" */
 export function showLength(minutes) {
   const [hours, rest] = [Math.floor(minutes / 60), minutes % 60];
@@ -326,7 +333,7 @@ export function showLength(minutes) {
 }
 /** Minutes as short text: 80 -> "1h 20m" */
 const shortLength = (minutes) => showLength(minutes).replace(' h', 'h').replace(' min', 'm');
-const tile = (number, name, about, change = '') => `<div class="tile"><b>${number}</b><span>${name}</span><small>${about}</small>${change ? `<small class="change">${change}</small>` : ''}</div>`;
+const tile = (number, name, about = '', change = '') => `<div class="tile"><b>${number}</b> <span>${name}</span>${about ? `<small>${about}</small>` : ''}${change ? `<small class="change">${change}</small>` : ''}</div>`;
 /** How a number changed: "2 more than the week before". `show` writes the number, and `less` is the word for a smaller one. */
 function changeOf(now, then, name, show = String, less = 'fewer') {
   if (now === then) return `the same as ${name}`;
@@ -346,15 +353,15 @@ export function stats(at) {
   const word = PERIOD_NAME[period].toLowerCase();
   const compare = (number, then, ...how) => (hasOld ? changeOf(number, then, before.isRunning ? `by this day last ${word}` : `the ${word} before`, ...how) : '');
   const inARow = daysInARow(list, now);
-  const card = (title, inner) => `<section class="card"><h2>${title}</h2>${inner}</section>`;
+  const card = (title, inner) => `<section class="card" data-keep="${title}"><h2>${title}</h2>${inner}</section>`;
 
   const tiles = [
     focus.count || old?.focus.count ? tile(shortLength(focus.minutes), 'of focus', plural(focus.count, 'Pomodoro'), compare(focus.minutes, old?.focus.minutes, showLength, 'less')) : '',
     ...(planned ? [
       tile(done, 'done', `of ${planned} planned, ${percent(done, planned)}%`, compare(done, old?.done)),
-      tile(inARow, inARow === 1 ? 'day in a row' : 'days in a row', 'with something done, up to now'),
-      tile(numbers.fullDays, numbers.fullDays === 1 ? 'full day' : 'full days', 'with everything done', compare(numbers.fullDays, old?.fullDays)),
-      tile(numbers.bestWeekday === null ? '–' : WEEKDAYS[numbers.bestWeekday], numbers.bestWeekday === null ? 'no best day yet' : 'is your best day', 'the day with the most done'),
+      tile(inARow, inARow === 1 ? 'day in a row' : 'days in a row'),
+      tile(numbers.fullDays, numbers.fullDays === 1 ? 'full day' : 'full days', '', compare(numbers.fullDays, old?.fullDays)),
+      tile(numbers.bestWeekday === null ? '–' : WEEKDAYS[numbers.bestWeekday], 'best day'),
     ] : []),
   ].join('');
   const charts = `${focus.count ? card('Focus', focusChart(numbers.bars, period)) : ''}${planned ? card('Done', `${doneChart(numbers.bars, period)}<p class="key"><span class="k-done">done</span><span class="k-planned">planned</span></p>`) : ''}`;
@@ -362,16 +369,17 @@ export function stats(at) {
 
   const sumOf = (own, what) => own.reduce((sum, one) => sum + one[what], 0);
   const names = [...Map.groupBy(numbers.pomodoros, ({ key }) => list.nameOf(key) || 'Something else')].map(([name, own]) => ({ name, count: sumOf(own, 'count'), minutes: sumOf(own, 'minutes') })).sort((a, b) => b.minutes - a.minutes);
-  const pomodoros = names.map(({ name, count, minutes }) => `<li><span class="name">${esc(name)}<small title="${plural(count, 'Pomodoro')}">×${count}</small></span><span class="track" aria-hidden="true"><i style="width: ${percent(minutes, names[0].minutes)}%"></i></span><small>${shortLength(minutes)}</small></li>`);
+  const pomodoros = names.map(({ name, count, minutes }) => `<li><span class="name">${esc(name)}<small title="${plural(count, 'Pomodoro')}">×${count}</small></span>${track(percent(minutes, names[0].minutes))}<small>${shortLength(minutes)}</small></li>`);
   const groups = [
-    planned ? card('Categories', `<ul class="lines">${numbers.categories.map(({ key, ...count }) => line(`${badge(key)}${key ? esc(key.name) : 'No category'}`, count)).join('')}</ul>${list.categories.length ? '' : '<button class="link" data-todo-do="categories">Make categories</button>'}`) : '',
-    numbers.repeating.length ? card('What repeats', `<ul class="lines">${numbers.repeating.map(({ key, ...count }) => line(esc(key.text), count)).join('')}</ul>`) : '',
-    numbers.blocks.length ? card('Time blocks', `<ul class="lines">${numbers.blocks.map(({ key, ...count }) => line(esc(key.text), count)).join('')}</ul>`) : '',
+    numbers.categories.length > 1 ? card('Categories', countLines(numbers.categories, (key) => `${badge(key)}${key ? esc(key.name) : 'No category'}`)) : '',
+    numbers.repeating.length ? card('What repeats', countLines(numbers.repeating, esc)) : '',
     pomodoros.length ? card('Pomodoros', `<ul class="lines">${pomodoros.join('')}</ul>`) : '',
   ].join('');
+  const blocks = numbers.blocks.length ? card('Time blocks', countLines(numbers.blocks, esc)) : '';
   const cards = (inner) => (inner ? `<div class="cards">${inner}</div>` : '');
+  const lists = `${squares}${blocks}${cards(groups)}`;
   return `<div class="page stats-page"><div class="top"><h1>${periodTitle(period, at.anchor)}</h1>${filterField(at)}
       <div class="periods" role="group" aria-label="How long">${Object.values(PERIOD).map((one) => `<button data-todo-do="period" data-period="${one}" aria-pressed="${one === period}">${PERIOD_NAME[one]}</button>`).join('')}</div>
-      ${period === PERIOD.ALL ? '' : `${step('back', 'step-period', 'Before')}${step('next', 'step-period', 'After')}`}</div>
-    ${tiles ? `<div class="tiles">${tiles}</div>` : ''}${cards(charts)}${squares}${cards(groups)}${tiles || groups ? '' : empty('Nothing here yet. Tick off a to-do, and it is counted.')}</div>`;
+      ${period === PERIOD.ALL ? '' : `<span class="steps">${step('back', 'step-period', 'Before')}${step('next', 'step-period', 'After')}</span>`}</div>
+    ${tiles ? `<div class="tiles">${tiles}</div>` : ''}${tiles || lists ? `<div class="stats-body">${cards(charts)}${lists ? `<div class="stats-lists">${lists}</div>` : ''}</div>` : ''}${tiles || lists ? '' : empty('Nothing here yet. Tick off a to-do, and it is counted.')}</div>`;
 }
