@@ -116,9 +116,10 @@ function leftOver(blocks, items, busy) {
     const { id, text } = block.task;
     const open = items.filter((item) => item.block === id && !item.isDone && !item.task.repeat);
     if (!open.length) return '';
-    const next = blocks.find((one) => hasLength(one) && !one.isDone && one.end > time && one.task.id !== id);
+    const [next, ...others] = blocks.filter((one) => hasLength(one) && !one.isDone && one.end > time && one.task.id !== id);
     const send = (to, label) => `<button class="btn" data-todo-do="send-left" data-to="${to}">${label}</button>`;
-    return `<div class="choice" data-id="${id}" data-day="${block.day}"><p>${plural(open.length, 'to-do')} left in ${esc(text)}. Where to?</p><div class="row">${next ? send(next.task.id, esc(next.task.text)) : ''}${send('', 'Any time')}${send(TOMORROW, 'Tomorrow')}</div></div>`;
+    const another = others.length ? `<select data-send-left aria-label="Another time block"><option value="" selected disabled>Another block</option>${others.map((one) => `<option value="${one.task.id}">${esc(one.task.text)} · ${hours(one)}</option>`).join('')}</select>` : '';
+    return `<div class="choice" data-id="${id}" data-day="${block.day}"><p>${plural(open.length, 'to-do')} left in ${esc(text)}. Where to?</p><div class="row">${next ? send(next.task.id, esc(next.task.text)) : ''}${another}${send('', 'Any time')}${send(TOMORROW, 'Tomorrow')}</div></div>`;
   }).join('');
 }
 const TOMORROW = 'tomorrow';
@@ -225,6 +226,13 @@ async function saveBlock(values, form, submitter) {
 
 // ---------- what buttons do ----------
 
+/** Moves the open to-dos of the block of `el` to the block `to`, to Any time when `to` is empty, or to tomorrow. */
+function sendLeft(el, to) {
+  const { task, day } = itemOf(el);
+  const open = data.todos().on(day).filter((item) => item.block === task.id && !item.isDone && !item.task.repeat);
+  return doing(Promise.all(open.map((item) => (to === TOMORROW ? data.moveTo(item, addDays(day, 1)) : data.moveTo(item, day, to || null)))));
+}
+
 const redraw = (change) => { change(); draw(); };
 
 const actions = {
@@ -241,12 +249,7 @@ const actions = {
     if (timer.state()) timer.workOn(id);
     else timer.begin(id);
   }),
-  'send-left'(el) {
-    const { task, day } = itemOf(el);
-    const { to } = el.dataset;
-    const open = data.todos().on(day).filter((item) => item.block === task.id && !item.isDone && !item.task.repeat);
-    return doing(Promise.all(open.map((item) => (to === TOMORROW ? data.moveTo(item, addDays(day, 1)) : data.moveTo(item, day, to || null)))));
-  },
+  'send-left': (el) => sendLeft(el, el.dataset.to),
 };
 
 /** What only this app adds to the to-dos. */
@@ -270,6 +273,7 @@ function show(isChanged) {
 /** Starts the timer. The to-dos have to be open already. */
 export function start(problem) {
   document.addEventListener('change', async ({ target }) => {
+    if ('sendLeft' in target.dataset) return sendLeft(target, target.value).catch(problem);
     const { timerOption } = target.dataset;
     if (!timerOption) return;
     if (timerOption === 'notify' && target.checked && !await timer.askToNotify()) {
