@@ -192,7 +192,7 @@ async function change(table, row, patch) {
 let lastPosition = 0;
 /** A position after all others. */
 const atTheEnd = () => (lastPosition = Math.max(lastPosition + 1, Date.now()));
-const EMPTY = { note: '', day: null, time: null, category_id: null, repeat: null, every: null, weekdays: null, until: null, done_on: null, minutes: null, block_id: null, is_event: false, ...NO_GOAL, is_deleted: false };
+const EMPTY = { note: '', day: null, time: null, category_id: null, repeat: null, every: null, weekdays: null, until: null, done_on: null, minutes: null, block_id: null, is_event: false, no_year: false, ...NO_GOAL, is_deleted: false };
 
 /** Adds a to-do, a time block when it has `minutes`, or an event when it has `is_event`. One that repeats starts on the first day when it comes. */
 export async function addTask(values) {

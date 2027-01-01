@@ -74,6 +74,18 @@ test('a category can have an icon, or none', async () => {
   for (const icon of Object.values(ICON)) assert.equal((await add({ icon })).icon, icon);
   for (const wrong of ['', 'Cake', '<svg>']) await assert.rejects(add({ icon: wrong }), refused(HTTP.BAD_REQUEST), wrong);
 });
+test('everybody has the categories Birthday and Anniversary on top, and nobody changes them', async () => {
+  const [me, other] = people;
+  await me.insert(TABLE.CATEGORIES, { id: randomUUID(), name: 'First', color: 'green', position: 0 });
+  for (const db of [me, other]) {
+    const [birthday, anniversary] = await db.select(TABLE.CATEGORIES, `user_id=eq.${db.user.id}&order=position,id`);
+    assert.deepEqual([birthday, anniversary].map(({ name, fixed, is_deleted }) => [name, fixed, is_deleted]), [['Birthday', 'birthday', false], ['Anniversary', 'anniversary', false]]);
+    for (const change of [{ name: 'Party' }, { is_deleted: true }, { color: '#3f7fbf' }, { fixed: null }]) await assert.rejects(db.update(TABLE.CATEGORIES, `id=eq.${birthday.id}`, change), refused(HTTP.BAD_REQUEST), JSON.stringify(change));
+  }
+  const { id } = await me.insert(TABLE.CATEGORIES, { id: randomUUID(), name: 'Birthday', color: 'pink', position: 3 });
+  await assert.rejects(me.update(TABLE.CATEGORIES, `id=eq.${id}`, { fixed: 'birthday' }), refused(HTTP.BAD_REQUEST));
+  await assert.rejects(me.insert(TABLE.CATEGORIES, { id: randomUUID(), name: 'Birthday', color: 'pink', position: 3, fixed: 'birthday' }), refused(HTTP.BAD_REQUEST));
+});
 test('a day of a repeating to-do has one mark', async () => {
   const [me] = people;
   const { id } = await me.insert(TABLE.TASKS, newTask({ repeat: REPEAT.WEEK }));
@@ -93,6 +105,7 @@ test('an event has a day, and both a time and a length or none of them', async (
   const [me] = people;
   const add = (values) => me.insert(TABLE.TASKS, newTask({ text: 'Birthday', is_event: true, ...values }));
   assert.equal((await add({ repeat: REPEAT.YEAR })).is_event, true);
+  assert.deepEqual([(await add({ repeat: REPEAT.YEAR })).no_year, (await add({ repeat: REPEAT.YEAR, no_year: true })).no_year], [false, true]);
   const { id } = await add({ time: '15:00', minutes: 60 });
   assert.equal((await me.insert(TABLE.TASKS, newTask())).is_event, false);
   for (const wrong of [{ day: null }, { time: '15:00' }, { minutes: 60 }, { done_on: '2026-12-30' }, { block_id: id }]) await assert.rejects(add(wrong), refused(HTTP.BAD_REQUEST), JSON.stringify(wrong));

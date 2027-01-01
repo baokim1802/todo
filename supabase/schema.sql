@@ -30,6 +30,11 @@ alter table public.todo_categories add  constraint todo_categories_color_check c
 alter table public.todo_categories add column if not exists icon text;
 alter table public.todo_categories drop constraint if exists todo_categories_icon;
 alter table public.todo_categories add  constraint todo_categories_icon check (icon ~ '^[a-z]{1,20}$');
+-- Everybody has the categories Birthday and Anniversary. Here is which of the two a row is. Empty: a category that you made yourself.
+alter table public.todo_categories add column if not exists fixed text;
+alter table public.todo_categories drop constraint if exists todo_categories_fixed_check;
+alter table public.todo_categories add  constraint todo_categories_fixed_check check (fixed in ('birthday', 'anniversary'));
+create unique index if not exists todo_categories_fixed on public.todo_categories (user_id, fixed);
 
 -- One row per to-do. One that repeats is a single row too: its days are worked out from "day" and "repeat".
 create table if not exists public.todo_tasks (
@@ -74,6 +79,15 @@ alter table public.todo_tasks add  constraint todo_tasks_block foreign key (user
 alter table public.todo_tasks add column if not exists is_event boolean not null default false;
 alter table public.todo_tasks drop constraint if exists todo_tasks_event;
 alter table public.todo_tasks add  constraint todo_tasks_event check (not is_event or (day is not null and done_on is null and block_id is null and (time is null) = (minutes is null)));
+
+-- True when the year of the first day of a yearly event is only the year it was added, and not the year it began, like the year of birth.
+-- When the column is made, it is true for the yearly events that were added in the year of their first day or before it.
+do $$ begin
+  if not exists (select from information_schema.columns where table_schema = 'public' and table_name = 'todo_tasks' and column_name = 'no_year') then
+    alter table public.todo_tasks add column no_year boolean not null default false;
+    update public.todo_tasks set no_year = true where is_event and repeat = 'year' and every is null and extract(year from day) >= extract(year from updated_at);
+  end if;
+end $$;
 
 -- A goal of a week or a month is a to-do with the first day of its week (a Monday) or its month. It can have a day as well.
 alter table public.todo_tasks add column if not exists goal      text;
@@ -128,6 +142,51 @@ begin
   return new;
 end $$;
 revoke all on function public.todo_touch() from public, anon, authenticated;
+
+-- ---------- the categories that everybody has ----------
+
+-- Gives a person the categories Birthday and Anniversary, on top of the list. A category that already has the name becomes it.
+create or replace function public.todo_defaults(owner uuid) returns void language plpgsql security definer set search_path = '' as $$
+declare
+  one record;
+begin
+  for one in select * from (values ('birthday', 'Birthday', '#f9b8cf', -2), ('anniversary', 'Anniversary', '#f0a3a0', -1)) v(fixed, name, color, "position") loop
+    continue when exists (select from public.todo_categories c where c.user_id = owner and c.fixed = one.fixed);
+    update public.todo_categories c set fixed = one.fixed, name = one.name, position = one.position
+      where c.id = (select o.id from public.todo_categories o where o.user_id = owner and not o.is_deleted and lower(trim(o.name)) = one.fixed order by o.position limit 1);
+    if not found then
+      insert into public.todo_categories (id, user_id, name, color, position, fixed) values (gen_random_uuid(), owner, one.name, one.color, one.position, one.fixed);
+    end if;
+  end loop;
+end $$;
+revoke all on function public.todo_defaults(uuid) from public, anon, authenticated;
+
+-- A new person gets them when the account is made.
+create or replace function public.todo_new_person() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.todo_defaults(new.id);
+  return new;
+end $$;
+revoke all on function public.todo_new_person() from public, anon, authenticated;
+drop trigger if exists todo_defaults on auth.users;
+create trigger todo_defaults after insert on auth.users for each row execute function public.todo_new_person();
+
+-- The people who are here already get them now.
+do $$ begin
+  perform public.todo_defaults(id) from auth.users;
+end $$;
+
+-- Nobody who is signed in can add, change or delete one of these two categories.
+create or replace function public.todo_keep_fixed() returns trigger language plpgsql set search_path = '' as $$
+begin
+  if current_user = 'authenticated' and (new.fixed is not null or (tg_op = 'UPDATE' and old.fixed is not null)) then
+    raise sqlstate 'PT400' using message = 'The categories Birthday and Anniversary cannot be changed or deleted.';
+  end if;
+  return new;
+end $$;
+revoke all on function public.todo_keep_fixed() from public, anon, authenticated;
+drop trigger if exists keep_fixed on public.todo_categories;
+create trigger keep_fixed before insert or update on public.todo_categories for each row execute function public.todo_keep_fixed();
 
 -- ---------- security: everyone sees only their own rows ----------
 

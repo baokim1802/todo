@@ -16,10 +16,10 @@ what you add or tick in one of them is in the other one too.
 - **Events:** a birthday or an anniversary for the whole day, or the dentist at a time. They have no box to tick (below)
 - **Repeating:** every day, Monday to Friday, every week on the weekdays you choose (like Tuesday, Wednesday and Friday), every month or year. With **Every 2 months**, or another number of days, weeks, months or years up to 99, it counts from the day you opened. Other weekdays count from the day you opened. On the 31st, a shorter month uses its last day. Deleting asks if you mean only this day or also all later ones. A new day moves only this one
 - **Left from before:** what you did not finish shows again, with a button that moves all of it to today. To-dos that repeat are not in it
-- **Categories:** make your own, each with a name, any color and one of 20 icons, and show only one of them with the list at the top. In **Settings → Categories** press one to change its name, color or icon, or to delete it. The form shows your colors, and a **+** for any other color. Press the chosen color again to change it, or **Remove colors** to take some out of the row; categories that have such a color keep it until you change them. Each device remembers the colors you picked there before, until you sign out. Popular names, like Birthday, Anniversary, Health, Family, Work or Study, get an icon and a color by themselves when you choose none
+- **Categories:** **Birthday** and **Anniversary** are always there, on top of the list. In **Settings → Categories** they are paler and have a star: you cannot change or delete them. Make your own too, each with a name, any color and one of 20 icons, and show only one of them with the list at the top. In **Settings → Categories** press one of your own to change its name, color or icon, or to delete it. The form shows your colors, and a **+** for any other color. Press the chosen color again to change it, or **Remove colors** to take some out of the row; categories that have such a color keep it until you change them. Each device remembers the colors you picked there before, until you sign out. Popular names, like Birthday, Anniversary, Health, Family, Work or Study, get an icon and a color by themselves when you choose none
 - **Without internet** everything works too. The changes wait on the device and are sent later. When two devices change different things of one to-do, both are kept; when they change the same thing, the last one that is sent wins
-- **Weekly schedule as text:** add or change all your repeating time blocks and meetings at once, in **Settings → Weekly schedule** (below)
-- **Events as text:** add or change birthdays, the dentist and all other events at once, in **Settings → Events** (below)
+- **Weekly schedule as a file:** export all your repeating time blocks and meetings as a text file, change it, and import it again, in **Settings → Weekly schedule** (below)
+- **Events as a file:** export birthdays, the dentist and all other events as a text file, and import a file to add, change or replace them, in **Settings → Events** (below)
 - **iPhone shortcut:** add to-dos by typing or speaking, without opening the app (below)
 - **Themes and fonts:** the same ones as in the diary. Each device keeps its own choice
 
@@ -64,10 +64,10 @@ It has no reminders: an iPhone gets notifications only from a server, and this a
 - When the page is closed or the computer sleeps at the end of a Pomodoro, the timer stops and that one is not counted
 - Blocks are in Today, Week, Month and Stats. **Hide time blocks** hides them in Week and Month, and each device keeps its own choice. The diary shows only the events and the to-dos, also those that are in a block
 
-## The weekly schedule as text
+## The weekly schedule as a file
 
-**Settings → Weekly schedule** shows every time block, and every event with a time, that repeats on days of the week. Each one is a line.
-Paste a whole schedule there, or change some lines, and press Save. It says first how many are new, changed and removed.
+**Settings → Weekly schedule** has two buttons. **Export** saves a text file, like `weekly-schedule-2027-01-01.txt`, with every time block, and every event with a time, that repeats on days of the week. Each one is a line.
+**Import** opens a field for such lines: type or paste them, or press **Choose a file** to put a file into the field. Then press Import. The lines become the schedule. It says first how many are new, changed and removed, and saves after you press Save.
 
 ```
 every day 8:30am Wake up #Routine
@@ -79,29 +79,35 @@ tue wed fri 4:30pm-5:30pm event: Meeting #Work
 - **Time:** like `9:15am-11:00am` or `16:30-17:30`. With only one time it is a moment, like “Wake up”
 - **`event:`** before the name makes an event, without a box to tick
 - **`#Category`** at the end, if you like. One that you do not have yet is made, with an icon and a color that you can change in **Settings → Categories**
-- **A new line** starts today. **A line that you remove** is gone from today on, and the days before stay. What you ticked today stays too
+- **A new line** starts today. **A line that is not in the file** is gone from today on, and the days before stay. What you ticked today stays too
 - **A line that you change** keeps its note and its to-dos. A new name, time or category counts for all of its days, also those before. Other weekdays count from today on
-- To-dos, and blocks that do not come every week, are not in the text and stay as they are. Other events are in **Settings → Events**
+- To-dos, and blocks that do not come every week, are not in the file and stay as they are. Other events are in **Settings → Events**
 
-## Events as text
+## Events as a file
 
-**Settings → Events** works in the same way for all other events. Each one is a line:
+**Settings → Events** works in the same way for all other events, with a file like `events-2027-01-01.txt`. In Import, choose what the lines do:
+
+- **Update:** the lines add events, and change those that have the same name. Nothing is removed, so a few lines are enough
+- **Replace:** the lines become the list. An event without a line is gone from today on
+
+Each event is a line:
 
 ```
 Jan 14 2027 3:00pm-4:00pm Dentist #Health
 monthly Jan 5 2027 Pay the rent #Home
 every 4 months Feb 1 2027 Change the water filter
-yearly May 12 Anna #Birthday
+yearly May 12 1990 Anna #Birthday
 ```
 
 - **How often:** without a word in front the event comes once. Start the line with `yearly`, `monthly`, `weekly` or `daily`, or with a number like `every 2 months` or `every 3 weeks`. Weekdays are possible too, like `every 2 weeks tue fri`
 - **A name like “Yearly review”** that comes once has `once` in front, so that it is not read as a repeat
 - **Date:** like `May 12`, `12 May` or `5/12`, the month first. `every 4 months` counts from this date. Without a year it is the next time the date comes. What repeats more often than every year can also have started a short time ago, like `monthly Dec 5` at the end of December
-- **The year of a birthday:** with `yearly May 12 1990` it is also in the calendar of the years since then. The text does not show that year again, but it is kept
+- **The year of a yearly event** is the year it began in, like the year of birth in `yearly May 12 1990`. It is also in the calendar of the years since then, and its days say the year and the years since: `1990 · 37 years old` for a category with the cake icon, and `since 2015 · 12 years` for all others
+- **A yearly line without a year,** like `yearly May 12 Anna`, starts in the year you add it and says no year and no age. Take the year away from a line to hide them, or write it to show them
 - **Time,** if it has one: like `3:00pm-4:00pm`, `3pm` or `15:00`. Without it the event is for the whole day
-- **A line that you remove** is gone from today on. **A line that you change** changes on all of its days, also those before
+- **A line that you change** changes on all of its days, also those before. With **Replace**, an event without a line is gone from today on
 - February 29 comes on the 28th in other years
-- Single events that are over are not in the text, and stay as they are. Meetings of every week are in **Settings → Weekly schedule**
+- Single events that are over are not in the file, and stay as they are. A line of an older file for such an event is not added again. Meetings of every week are in **Settings → Weekly schedule**
 
 **Your to-dos are not locked.** They are normal text in your database. Other people cannot reach them without your sign-in, but someone who gets into
 your Supabase account can read them, and so can someone who uses your unlocked phone or computer.
@@ -160,7 +166,7 @@ The answer is like `{"added": 2, "day": "2026-12-31", "message": "2 to-dos added
 |---|---|
 | `npm start` | Build the site and open it at http://localhost:4346 |
 | `npm run dev` | The whole app with a local test database in Docker. Nothing reaches your real to-dos |
-| `npm test` | Tests of the days, the events, the blocks, the weekly schedule and the events as text, the statistics, the database (needs Docker) and the shared files |
+| `npm test` | Tests of the days, the events, the blocks, the weekly schedule and the events as lines of text, the statistics, the database (needs Docker) and the shared files |
 | `npm run share` | Copy the files that this app and the diary share, in both directions |
 | `npm run build` | Build the site into `dist/` |
 
@@ -189,7 +195,7 @@ app/
   year.js, year.css   only for this app: the Year screen
   scroll.js           only for this app: scrolls Week, Month and Year to now
   timer.js, clock.js  only for this app: the Pomodoro timer, and its clock that also ticks in a hidden tab
-  text-sheet.js       only for this app: the weekly schedule and the events as text, in Settings
+  text-sheet.js       only for this app: the weekly schedule and the events as a file, in Settings
   schedule-text.js, events-text.js  only for this app: read and write these two texts
   text-lines.js       only for this app: what both texts have in common, and what is different in them
   plan.js             only for this app: the lengths of the Pomodoros, and which block is now

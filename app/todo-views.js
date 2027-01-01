@@ -3,8 +3,8 @@ import { SHORT_DAY, addDays, daysInMonth, monthKey, monthName, monthOf, showDay,
 import { empty, esc, plural } from './parts.js';
 import * as data from './todo-data.js';
 import { ICON, ICON_PATH, iconOf } from './todo-icons.js';
-import { goalStart, isAllDay, isBlock, isEvent, toMinutes } from './todo-list.js';
-import { FILTER, GOAL, MAX_LETTERS, PERIOD } from './todo-rules.js';
+import { everyOf, goalStart, isAllDay, isBlock, isEvent, toMinutes } from './todo-list.js';
+import { FILTER, GOAL, MAX_LETTERS, PERIOD, REPEAT } from './todo-rules.js';
 import { daysInARow, periodBefore, statsOf } from './todo-stats.js';
 
 const MAX_SNACKS = 8; // more would not fit beside a title
@@ -201,11 +201,17 @@ function oneDay(at) {
 /** The field at the bottom of a phone, always in reach. */
 export const quick = (day, label, block = undefined) => `<form class="quick" data-todo-form="add" ${place(day, block)}><input name="text" data-key="quick" placeholder="${label}" aria-label="${label}" maxlength="${MAX_LETTERS.TEXT}" autocomplete="off" enterkeyhint="done"><button class="btn primary">Add</button></form>`;
 
+/** The year a yearly event began in and the years since then, like "1993 · 34 years old" for a birthday. Empty in its first year, and when it has no such year. */
+function sinceOf({ task, day, category }) {
+  const years = yearOf(day) - yearOf(task.day);
+  if (!isEvent(task) || task.repeat !== REPEAT.YEAR || everyOf(task) > 1 || task.no_year || years < 1) return '';
+  return iconOf(category) === ICON.CAKE ? ` · ${yearOf(task.day)} · ${plural(years, 'year')} old` : ` · since ${yearOf(task.day)} · ${plural(years, 'year')}`;
+}
 /** One time block or event: its name, which opens it, and the time. A block also has a box to tick. */
 function planLine(item, at) {
   const { task, day, category, isDone } = item;
   const [cls, sign, action] = isEvent(task) ? ['event', eventSign(item), 'edit-event'] : [isDone ? 'done' : '', tickBox(item, at), 'edit-block'];
-  return `<li class="${cls} ${tint(category)}" data-id="${task.id}" data-day="${day}">${sign}<button class="what" data-todo-do="${action}" data-key="edit:${keyOf(item)}">${isBlock(task) ? lengthTape(item) : ''}${esc(task.text)}<small>${hours(item)}${marksOf(task)}</small></button></li>`;
+  return `<li class="${cls} ${tint(category)}" data-id="${task.id}" data-day="${day}">${sign}<button class="what" data-todo-do="${action}" data-key="edit:${keyOf(item)}">${isBlock(task) ? lengthTape(item) : ''}${esc(task.text)}<small>${hours(item)}${sinceOf(item)}${marksOf(task)}</small></button></li>`;
 }
 /** The names of the events of a day, for the calendar of the diary. */
 export const eventNames = (day) => data.todos().events(day).map((event) => `<span class="${tint(event.category)}">${smallSign(event)}${esc(event.task.text)}</span>`).join('');

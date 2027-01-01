@@ -20,8 +20,11 @@ export function toast(message, isError = false) {
 export const hideToast = () => { document.getElementById('toast').className = ''; };
 
 const sheet = () => document.getElementById('sheet');
-export function openSheet(title, body) {
-  sheet().innerHTML = `<header><h2>${esc(title)}</h2><button class="icon" data-do="close" aria-label="Close">✕</button></header>${body}`;
+/** The action that opens Settings. */
+export const SETTINGS = 'settings';
+/** `back` is the action of a button that goes back to the sheet before, like SETTINGS. Without it there is no such button. */
+export function openSheet(title, body, back = '') {
+  sheet().innerHTML = `<header>${back ? `<button class="icon back" data-do="${back}" aria-label="Back">‹</button>` : ''}<h2>${esc(title)}</h2><button class="icon" data-do="close" aria-label="Close">✕</button></header>${body}`;
   if (!sheet().open) sheet().showModal();
   sheet().scrollTop = 0;
 }

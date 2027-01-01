@@ -2,12 +2,12 @@
 import { kept } from './boxes.js';
 import { today } from './dates.js';
 import { chooseLook, lookSettings, settingsPart, showScene } from './looks.js';
-import { ask, closeSheet, esc, openSheet, toast } from './parts.js';
+import { SETTINGS, ask, closeSheet, esc, openSheet, toast } from './parts.js';
 import * as scroll from './scroll.js';
 import { newKey, removeKey, shortcutSheet } from './shortcut.js';
 import { chooseConnection, readHash, setupLink, signIn } from './sign-in.js';
 import { HTTP, createClient } from './supa.js';
-import { saveText, textSheet } from './text-sheet.js';
+import { TEXT_FILE, downloadText, importText, loadFile, textSheet } from './text-sheet.js';
 import * as timer from './timer.js';
 import * as todayScreen from './today.js';
 import { VIEW } from './todo-rules.js';
@@ -36,20 +36,22 @@ function show() {
   scroll.scrollToNow();
 }
 
+const textButtons = (kind) => `<button class="btn" data-do="text" data-kind="${kind}">Import</button><button class="btn" data-do="download-text" data-kind="${kind}">Export</button>`;
 const settingsSheet = () => openSheet('Settings', `<div class="settings">
   ${lookSettings()}
-  ${settingsPart('Categories', '<button class="btn" data-todo-do="categories">Names, colors and icons</button>')}
-  ${settingsPart('Weekly schedule', '<button class="btn" data-do="text" data-kind="weekly">Change it as text</button>')}
-  ${settingsPart('Events', '<button class="btn" data-do="text" data-kind="events">Change them as text</button>')}
+  ${settingsPart('Categories', `<button class="btn" data-todo-do="categories" data-back="${SETTINGS}">Edit</button>`)}
+  ${settingsPart('Weekly schedule', textButtons('weekly'))}
+  ${settingsPart('Events', textButtons('events'))}
   ${settingsPart('iPhone shortcut', '<button class="btn" data-do="shortcut">Set it up</button>')}
   ${settingsPart('Devices', '<button class="btn" data-do="copy-link">Add a device</button>')}
-  ${settingsPart(`This device: ${esc(db.user.email)}`, '<button class="btn" data-do="sign-out">Sign out</button>')}</div>`);
+  ${settingsPart('This device', `<span class="whole">${esc(db.user.email)}</span><button class="btn" data-do="sign-out">Sign out</button>`)}</div>`);
 
 const actions = {
   close: closeSheet,
-  settings: settingsSheet,
+  [SETTINGS]: settingsSheet,
   text: textSheet,
-  'save-text': saveText,
+  'download-text': downloadText,
+  'import-text': importText,
   shortcut: () => shortcutSheet(db, connection.load()),
   'new-key': () => newKey(db, connection.load()),
   'remove-key': () => removeKey(db, connection.load()),
@@ -87,7 +89,10 @@ async function start() {
     const button = e.target.closest('[data-do]');
     if (button) Promise.resolve(actions[button.dataset.do](button)).catch(problem);
   });
-  document.addEventListener('change', (e) => chooseLook(e.target));
+  document.addEventListener('change', (e) => {
+    chooseLook(e.target);
+    if (e.target.id === TEXT_FILE) loadFile(e.target).catch(problem);
+  });
   window.addEventListener('hashchange', show);
   $('#header').hidden = false;
   navigator.storage?.persist?.(); // asks the browser not to clean up changes that are not sent yet

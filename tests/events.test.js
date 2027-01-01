@@ -17,9 +17,9 @@ const changesOf = (tasks, text) => { const { added, changed, removed } = compare
 const NOTHING = [[], [], []];
 
 test('a line is an event that comes once, and with yearly it comes every year', () => {
-  const birthday = { text: 'Birthday of Anna', day: '2027-05-12', ...NO_TIME, repeat: null, every: null, weekdays: null, category_id: 'f', is_event: true };
+  const birthday = { text: 'Birthday of Anna', day: '2027-05-12', ...NO_TIME, repeat: null, every: null, weekdays: null, category_id: 'f', is_event: true, no_year: false };
   assert.deepEqual(add('May 12 Birthday of Anna #family'), birthday);
-  assert.deepEqual(add('yearly May 12 Birthday of Anna #family'), { ...birthday, repeat: REPEAT.YEAR });
+  assert.deepEqual(add('yearly May 12 Birthday of Anna #family'), { ...birthday, repeat: REPEAT.YEAR, no_year: true });
 });
 test('how often it comes can be written in several ways', () => {
   const lines = { 'monthly Jan 5': [REPEAT.MONTH, null, null, '2027-01-05'], 'Every month: Jan 5': [REPEAT.MONTH, null, null, '2027-01-05'], 'every 2 months Jan 14': [REPEAT.MONTH, 2, null, '2027-01-14'], 'every 4 months 14 Jan 2027': [REPEAT.MONTH, 4, null, '2027-01-14'], 'every 1 year Jan 5': [REPEAT.YEAR, null, null, '2027-01-05'], 'every 2 years Jan 5': [REPEAT.YEAR, 2, null, '2027-01-05'], 'daily Jan 5': [REPEAT.DAY, null, null, '2027-01-05'], 'every 10 days Jan 5': [REPEAT.DAY, 10, null, '2027-01-05'], 'weekly Jan 5': [REPEAT.WEEK, null, [2], '2027-01-05'], 'every 2 weeks on tue, fri Jan 5': [REPEAT.WEEK, 2, [2, 5], '2027-01-05'], 'weekly mon-fri Jan 5': [REPEAT.WEEKDAY, null, null, '2027-01-05'], 'every 2 weeks mon-fri Jan 5': [REPEAT.WEEK, 2, [1, 2, 3, 4, 5], '2027-01-05'], 'once Jan 5': [null, null, null, '2027-01-05'] };
@@ -71,9 +71,9 @@ every 2 weeks tue fri Jan 5 2027 4:30pm-5:00pm Club
 weekly mon-fri Mar 1 2027 Trip
 every 3 weeks mon-sun Apr 5 2027 Every
 
-yearly Jan 2 2020 was #1
-yearly May 12 Anna
-yearly Aug 30 Wedding #Family`;
+yearly Jan 2 2020 2020 was #1
+yearly May 12 1990 Anna
+yearly Aug 30 2015 Wedding #Family`;
   assert.equal(toText(tasks, [FAMILY]), text);
   assert.deepEqual(changesOf(tasks, text), NOTHING);
   assert.equal(toText([], []), '');
@@ -85,9 +85,9 @@ yearly Aug 30 Wedding #Family`;
 });
 test('another date, name or year changes the event that is there, and it keeps its first year', () => {
   const tasks = [yearly('Anna', '1990-05-12'), yearly('Tom', '2026-11-02')];
-  assert.deepEqual(changesOf(tasks, 'yearly May 13 Anna\nyearly Nov 2 Tom'), [[], [['Anna', '1990-05-13', 'Anna', REPEAT.YEAR]], []]);
-  assert.deepEqual(changesOf(tasks, 'yearly May 12 Anna B\nyearly Nov 2 1988 Tom'), [[], [['Tom', '1988-11-02', 'Tom', REPEAT.YEAR], ['Anna', '1990-05-12', 'Anna B', REPEAT.YEAR]], []]);
-  assert.deepEqual(changesOf(tasks, 'yearly May 12 Anna\nJun 1 Eva'), [['Eva'], [], ['Tom']]);
+  assert.deepEqual(changesOf(tasks, 'yearly May 13 1990 Anna\nyearly Nov 2 2026 Tom'), [[], [['Anna', '1990-05-13', 'Anna', REPEAT.YEAR]], []]);
+  assert.deepEqual(changesOf(tasks, 'yearly May 12 1990 Anna B\nyearly Nov 2 1988 Tom'), [[], [['Tom', '1988-11-02', 'Tom', REPEAT.YEAR], ['Anna', '1990-05-12', 'Anna B', REPEAT.YEAR]], []]);
+  assert.deepEqual(changesOf(tasks, 'yearly May 12 1990 Anna\nJun 1 Eva'), [['Eva'], [], ['Tom']]);
 });
 test('a birthday without yearly comes once, the next time', () => {
   assert.deepEqual(changesOf([yearly('Anna', '1990-05-12')], 'May 12 Anna'), [[], [['Anna', '2027-05-12', 'Anna', null]], []]);
@@ -102,6 +102,24 @@ test('of two events with the same name the right one changes', () => {
   const tasks = [task('Dentist', '2027-01-14'), task('Dentist', '2027-07-14')];
   assert.deepEqual(changesOf(tasks, 'Jan 14 2027 Dentist\nJul 15 2027 Dentist'), [[], [['Dentist', '2027-07-15', 'Dentist', null]], []]);
   assert.deepEqual(changesOf(tasks, 'Jul 14 2027 Dentist'), [[], [], ['Dentist']]);
+});
+test('a yearly event shows the year it began in, and a line without a year says that it has none', () => {
+  const tasks = [yearly('Anna', '1990-05-12')];
+  assert.equal(toText(tasks, []), 'yearly May 12 1990 Anna');
+  const { changed: [{ before, entry }] } = compare('yearly May 13 Anna', tasks, []);
+  const { day, no_year } = toValues(entry, TODAY, before);
+  assert.deepEqual([day, no_year], ['1990-05-13', true]);
+  const unknown = [yearly('Anna', '2026-05-12', { no_year: true })];
+  assert.equal(toText(unknown, []), 'yearly May 12 Anna');
+  assert.deepEqual(changesOf(unknown, 'yearly May 12 Anna'), NOTHING);
+  assert.deepEqual(changesOf(unknown, 'yearly May 12 1990 Anna'), [[], [['Anna', '1990-05-12', 'Anna', REPEAT.YEAR]], []]);
+});
+test('in a text with only some events, a new name on the day of another event is a new event', () => {
+  const tasks = [yearly('Anna', '1990-05-12'), yearly('Tom', '2026-11-02')];
+  const partOf = (text) => { const { added, changed } = compare(text, tasks, [FAMILY], false); return [added.map((one) => one.text), changed.map(({ before, entry }) => [before.text, toValues(entry, TODAY, before).day])]; };
+  assert.deepEqual(partOf('yearly May 12 1993 Eva'), [['Eva'], []]);
+  assert.deepEqual(partOf('yearly May 12 1991 anna'), [[], [['Anna', '1991-05-12']]]);
+  assert.deepEqual(changesOf(tasks, 'yearly May 12 1993 Eva\nyearly Nov 2 2026 Tom'), [[], [['Anna', '1993-05-12', 'Eva', REPEAT.YEAR]], []]);
 });
 test('every event is here, but not the meetings of the weekly schedule', () => {
   const meeting = { time: '09:00', minutes: 30, repeat: REPEAT.WEEK };

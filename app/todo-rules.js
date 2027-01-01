@@ -22,6 +22,9 @@ const OLD_COLOR = { red: '#e2584d', peach: '#f29a5c', butter: '#f0c43c', green: 
 /** The color of a category as the browser needs it, like "#3f7fbf". */
 export const colorOf = (category) => OLD_COLOR[category.color] ?? category.color;
 
+/** True for Birthday and Anniversary, the categories that everybody has. They cannot be changed or deleted. */
+export const isFixed = (category) => Boolean(category.fixed);
+
 export const MAX_LETTERS = { TEXT: 300, NOTE: 2000, CATEGORY: 30 };
 
 /** The screens and parts of screens. An element with data-todo="week" shows the week. */

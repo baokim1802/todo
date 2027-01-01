@@ -7,7 +7,7 @@ import * as data from './todo-data.js';
 import { MIDNIGHT, everyOf, firstDayOf, goalStart, isAllDay, isSameRepeat, toMinutes, toTime, weekdaysOf } from './todo-list.js';
 import { stepPeriod } from './todo-stats.js';
 import { ICON, iconOf, ownColor } from './todo-icons.js';
-import { FILTER, GOAL, MAX_EVERY, MAX_LETTERS, NO_GOAL, PERIOD, REPEAT, REPEAT_LABEL, UNITS, colorOf } from './todo-rules.js';
+import { FILTER, GOAL, MAX_EVERY, MAX_LETTERS, NO_GOAL, PERIOD, REPEAT, REPEAT_LABEL, UNITS, colorOf, isFixed } from './todo-rules.js';
 import * as ownViews from './todo-views.js';
 
 const SYNC_MS = 60_000; // looks for changes of other devices while the app is on the screen
@@ -192,9 +192,10 @@ function eventSheet(event, day) {
 const deleteSheet = (item) => openSheet('Delete', `<p>“${esc(item.task.text)}” repeats. What do you want to delete?</p><footer data-id="${item.task.id}" data-day="${item.day}">
   <button class="btn" data-todo-do="delete-one">Only this day</button><button class="btn primary" data-todo-do="delete-later">This day and all later ones</button></footer>`);
 
-const categoriesSheet = () => openSheet('Categories', `<ul class="category-list">${data.todos().categories.map((one) => `<li><button data-todo-do="edit-category" data-category="${one.id}">${ownViews.badge(one)}${esc(one.name)}</button></li>`).join('')}</ul>
-  ${data.todos().categories.length ? '<p><small>Press a category to change its name, color or icon, or to delete it.</small></p>' : ''}
-  <footer><button class="btn primary" data-todo-do="edit-category">New category</button></footer>`);
+let categoriesBack = ''; // the action that goes back from the categories, or empty when they were not opened from another sheet
+const categoriesSheet = () => openSheet('Categories', `<ul class="category-list">${data.todos().categories.map((one) => (isFixed(one) ? `<li class="fixed" title="Always there">${ownViews.badge(one)}${esc(one.name)}${ownViews.categoryIcon(ICON.STAR, 'star')}</li>` : `<li><button data-todo-do="edit-category" data-category="${one.id}">${ownViews.badge(one)}${esc(one.name)}</button></li>`)).join('')}</ul>
+  ${data.todos().categories.some((one) => !isFixed(one)) ? '<p><small>Press a category to change its name, color or icon, or to delete it.</small></p>' : ''}
+  <footer><button class="btn primary" data-todo-do="edit-category">New category</button></footer>`, categoriesBack);
 
 /** One color of the row. When it is chosen, pressing it again opens the color picker to change it. */
 const swatch = (color, isChosen) => `<label class="swatch" style="--tint: ${color}"><input type="radio" name="color" value="${color}" ${isChosen ? 'checked' : ''} aria-label="${color}"><input type="color" value="${color}" data-todo-pick="edit" aria-label="Change this color" title="Change this color">${ownViews.icon('pencil')}<button type="button" data-todo-do="remove-color" aria-label="Remove the color ${color}">${ownViews.icon('cross')}</button></label>`;
@@ -278,7 +279,7 @@ const actions = {
     return doing(Promise.all(data.todos().goalsBefore(goal, from).filter(({ task }) => ids.includes(task.id)).map((item) => data.moveGoal(item, from))));
   },
   'show-left'({ dataset }) { openSheet('Left from before', `<div data-todo="left" data-before="${dataset.before}"></div>`); draw(); },
-  categories: categoriesSheet,
+  categories({ dataset }) { categoriesBack = dataset.back ?? ''; categoriesSheet(); },
   'edit-category': ({ dataset }) => categorySheet(categoryOf(dataset.category)),
   'remove-colors'(el) { const field = el.closest('.colors'); showCrosses(field, !field.matches('.is-removing')); },
   async 'remove-color'(el) {
@@ -453,7 +454,7 @@ function listen() {
       draw();
     }
     if (target.dataset.todoChange === 'filter') {
-      if (target.value === 'edit') { target.value = at.filter; return categoriesSheet(); }
+      if (target.value === 'edit') { target.value = at.filter; categoriesBack = ''; return categoriesSheet(); }
       at.filter = target.value;
       draw();
     }

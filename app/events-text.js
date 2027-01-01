@@ -16,7 +16,7 @@ export const isHere = (task) => isEvent(task) && !isInSchedule(task);
 
 // What one line says is an entry: { repeat, every, days, month, date, year, start, end, text, category }. `repeat` is null for an event that
 // comes once, and REPEAT.WEEK for Monday to Friday too. `days` are the days of the week as in schedule-text.js, or null for the day of the date.
-// `year` is null when the line has none, and `start` and `end` are null for the whole day.
+// `year` is null when the line has none, or when a yearly event has no year that it began in, and `start` and `end` are null for the whole day.
 
 // ---------- to text ----------
 
@@ -29,10 +29,13 @@ function showRepeat({ repeat, every, days, text }) {
   if (!repeat) return LOOKS_REPEATING.test(text) ? ONCE : '';
   return [every > 1 ? `every ${every} ${repeat}s` : WORD[repeat], days ? showWeekdays(days) : ''].filter(Boolean).join(' ');
 }
-/** The date of a line. A birthday does not show its first year. */
-const showDate = ({ repeat, every, month, date, year }) => `${MONTHS[month - 1].slice(0, SHORT)} ${date}${year === null || (repeat === REPEAT.YEAR && every === 1) ? '' : ` ${year}`}`;
+/** The date of a line, with the year when it has one. For an event that repeats it is its first year. */
+const showDate = ({ month, date, year }) => `${MONTHS[month - 1].slice(0, SHORT)} ${date}${year === null ? '' : ` ${year}`}`;
 const showClock = (entry) => (entry.start === null ? '' : showTimes(entry));
-const showLine = (entry) => joinLine([showRepeat(entry), showDate(entry), showClock(entry), entry.text], entry.category);
+export const showLine = (entry) => joinLine([showRepeat(entry), showDate(entry), showClock(entry), entry.text], entry.category);
+
+/** True for what comes every year, like a birthday. */
+const isPlainYear = (one) => one.repeat === REPEAT.YEAR && everyOf(one) === 1;
 
 function entryOf(task, categories) {
   const isWeekdays = task.repeat === REPEAT.WEEKDAY;
@@ -42,11 +45,10 @@ function entryOf(task, categories) {
   return {
     task, repeat: isWeekdays ? REPEAT.WEEK : task.repeat, every: everyOf(task),
     days: isWeekdays ? WORK_DAYS : task.repeat === REPEAT.WEEK && !isOwnDay ? inOrder(weekdays.map(placeOf)) : null,
-    month: monthOf(task.day), date: Number(task.day.slice(8)), year: yearOf(task.day),
+    month: monthOf(task.day), date: Number(task.day.slice(8)), year: isPlainYear(task) && task.no_year ? null : yearOf(task.day),
     start, end: start === null ? null : start + task.minutes, text: task.text, category: categoryOf(task, categories),
   };
 }
-const isPlainYear = ({ repeat, every }) => repeat === REPEAT.YEAR && every === 1;
 // The groups of the text: what comes once, what repeats, and what comes every year from January to December.
 const GROUPS = [({ repeat }) => !repeat, (one) => one.repeat && !isPlainYear(one), isPlainYear];
 const orderOf = (one) => (isPlainYear(one) ? 0 : one.year);
@@ -122,24 +124,32 @@ export function startYear(entry, today) {
   return daysFrom(dayIn(entry, next - 1), today) < daysFrom(dayIn(entry, next), today) ? next - 1 : next;
 }
 
-/** What an event gets from its line. `before` is the entry of the event that the line changes. A line without a year keeps the year when it repeats. */
+/**
+ * What an event gets from its line. `before` is the entry of the event that the line changes. A line without a year keeps the first day's year when it repeats.
+ * A yearly line without a year has no year that it began in.
+ */
 export function toValues(entry, today, before = null) {
   const { every, start, end, text, category } = entry;
-  const day = dayIn(entry, entry.year ?? (before && entry.repeat ? before.year : startYear(entry, today)));
+  const day = dayIn(entry, entry.year ?? (before && entry.repeat ? yearOf(before.task.day) : startYear(entry, today)));
   const isWeekdays = entry.repeat === REPEAT.WEEK && every === 1 && entry.days !== null && isSameDays(entry.days, WORK_DAYS);
   const isWeekly = entry.repeat === REPEAT.WEEK && !isWeekdays;
   return {
     text, day, time: start === null ? null : toTime(start), minutes: start === null ? null : end - start,
     repeat: isWeekdays ? REPEAT.WEEKDAY : entry.repeat, every: every > 1 ? every : null, weekdays: isWeekly ? entry.days?.map(weekdayAt) ?? [weekdayOf(day)] : null,
-    category_id: category?.id ?? null, is_event: true,
+    category_id: category?.id ?? null, is_event: true, no_year: isPlainYear(entry) && entry.year === null,
   };
 }
 
+// How a line finds its event: by the name, the closest first, and then by the day and time for an event with a new name.
+const BY_NAME = [(one) => [nameOf(one), one.month, one.date, one.year], (one) => [nameOf(one), one.month, one.date], (one) => [nameOf(one)]];
+const BY_DAY = (one) => [showRepeat(one), one.month, one.date, showClock(one)];
 const RULES = {
   show: showLine,
   read: readLine,
-  matches: [(one) => [nameOf(one), one.month, one.date, one.year], (one) => [nameOf(one), one.month, one.date], (one) => [nameOf(one)], (one) => [showRepeat(one), one.month, one.date, showClock(one)]],
-  isSame: (before, entry) => showLine(before) === showLine({ ...entry, year: entry.year ?? before.year }) && (entry.year === null || entry.year === before.year),
+  isSame: (before, entry) => showLine(before) === showLine({ ...entry, year: entry.year ?? (isPlainYear(entry) ? null : before.year) }),
 };
-/** Compares the text with the events that are there, like compareLines. */
-export const compare = (text, tasks, categories) => compareLines(text, entriesOf(tasks, categories), categories, RULES);
+/**
+ * Compares the text with the events that are there, like compareLines.
+ * A text with only some of the events is not whole. Then a line with a name that no event has is always a new event.
+ */
+export const compare = (text, tasks, categories, isWhole = true) => compareLines(text, entriesOf(tasks, categories), categories, { ...RULES, matches: isWhole ? [...BY_NAME, BY_DAY] : BY_NAME });

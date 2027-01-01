@@ -1,6 +1,6 @@
 // The key for an iPhone shortcut, in Settings. With it a shortcut adds to-dos without a sign-in.
 // The database keeps only the hash of the key, so the key is shown once, when it is made.
-import { ask, esc, openSheet } from './parts.js';
+import { SETTINGS, ask, esc, openSheet } from './parts.js';
 import { TABLE } from './todo-rules.js';
 
 const KEY_BYTES = 32;
@@ -30,7 +30,7 @@ export async function shortcutSheet(db, connection, made = null) {
     : saved ? '<p>You have a key. It cannot be shown again, so if you lost it, make a new one.</p>'
       : '<p>Add to-dos from your iPhone without opening the app, for example with “Hey Siri”. The shortcut needs a key, which can only add to-dos.</p>';
   openSheet('iPhone shortcut', `${about}${saved ? steps(connection, made) : ''}
-    <footer>${saved ? '<button class="btn" data-do="remove-key">Remove the key</button>' : ''}<button class="btn ${saved ? '' : 'primary'}" data-do="new-key">${saved ? 'New key' : 'Make a key'}</button></footer>`);
+    <footer>${saved ? '<button class="btn" data-do="remove-key">Remove the key</button>' : ''}<button class="btn ${saved ? '' : 'primary'}" data-do="new-key">${saved ? 'New key' : 'Make a key'}</button></footer>`, SETTINGS);
 }
 
 /** Makes a key and shows it. The key from before stops working. */
