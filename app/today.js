@@ -7,7 +7,7 @@ import { MIDNIGHT, isAllDay, isBlock, isEvent, isSameRepeat, toMinutes, toTime }
 import { MAX_LETTERS, VIEW } from './todo-rules.js';
 import { timesInARow } from './todo-stats.js';
 import { categoryField, checkbox, chosenCategory, chosenRepeat, chosenTimes, clean, doing, draw, itemOf, noteField, repeatField, sayFirstDay, timeFields } from './todo-ui.js';
-import { addForm, hours, icon, leftNotice, planLines, quick, row, showLength, showTime, step, tickBox, tint } from './todo-views.js';
+import { addForm, eventSign, hours, icon, leftNotice, planLines, quick, row, showLength, showTime, step, tickBox, tint } from './todo-views.js';
 
 const { PHASE } = timer;
 const USUAL_LENGTH = 60; // of a new block
@@ -20,6 +20,10 @@ const FOCUS = 'Focus'; // the button that starts a Pomodoro for one to-do, and t
 let isEarlyOpen = false;
 
 const hasLength = (block) => block.end > block.start;
+/** True from the start of a block of today until its end. */
+const isGoingOn = ({ day, start, end }, time) => day === today() && start <= time && time < end;
+/** How much of a block is over, from 0 to 1. */
+const partOver = ({ start, end }, time) => (time - start) / (end - start);
 const isRest = (now) => now.phase !== PHASE.FOCUS;
 const face = (now) => { const seconds = Math.ceil(timer.leftOf(now) / 1000); return [Math.floor(seconds / 60), seconds % 60].map((n) => String(n).padStart(2, '0')).join(':'); };
 const passed = (now) => 1 - timer.leftOf(now) / now.whole;
@@ -42,8 +46,10 @@ function blockCard(block, at, items, { isNow }) {
   const inside = items.filter((item) => item.block === task.id);
   const inARow = task.repeat ? timesInARow(data.todos(), task, today()) : 0;
   const about = [hours(block), inARow > 1 ? `${inARow} in a row` : ''].filter(Boolean).join(' · ');
-  const isOver = day < today() || (day === today() && block.end <= timer.minutesOf());
-  return `<li class="slot ${tint(block.category)} ${isNow ? 'is-now' : ''} ${isDone ? 'done' : ''}" data-id="${task.id}" data-day="${day}" ${hasLength(block) ? `data-drop="${day}" data-block="${task.id}"` : ''} style="--length: ${isDone ? 0 : block.end - block.start}">
+  const time = timer.minutesOf();
+  const isOver = day < today() || (day === today() && block.end <= time);
+  const isFilling = !isDone && isGoingOn(block, time);
+  return `<li class="slot ${tint(block.category)} ${isNow ? 'is-now' : ''} ${isFilling ? 'filling' : ''} ${isDone ? 'done' : ''}" data-id="${task.id}" data-day="${day}" ${hasLength(block) ? `data-drop="${day}" data-block="${task.id}"` : ''} style="--length: ${isDone ? 0 : block.end - block.start}${isFilling ? `; --over: ${(partOver(block, time) * 100).toFixed(1)}%` : ''}">
     ${tickBox(block, at)}<button class="name" data-todo-do="edit-block">${esc(task.text)}</button>${treats(block, day, 'small')}
     <small class="hours">${about}${task.note ? icon('note', 'mark') : ''}</small>
     ${isNow || !hasLength(block) ? '' : `<ul class="todos">${inside.map((item) => row(item, at)).join('')}</ul>${!isDone && !isOver ? addForm(day, `Add to ${esc(task.text)}`, task.id) : ''}`}</li>`;
@@ -52,7 +58,7 @@ function blockCard(block, at, items, { isNow }) {
 const timedCard = (item, at) => `<li class="slot ${tint(item.category)} ${item.isDone ? 'done' : ''}" data-id="${item.task.id}" data-day="${item.day}" style="--length: 0">${tickBox(item, at)}<button class="name" data-todo-do="edit">${esc(item.task.text)}</button><small class="hours">${showTime(startOf(item))}${item.task.note ? icon('note', 'mark') : ''}</small></li>`;
 const startOf = (item) => item.start ?? toMinutes(item.task.time);
 /** An event that has a time. */
-const eventCard = (event) => `<li class="slot event ${tint(event.category)}" data-id="${event.task.id}" data-day="${event.day}" style="--length: 0">${icon('event', 'event-sign')}<button class="name" data-todo-do="edit-event">${esc(event.task.text)}</button><small class="hours">${hours(event)}${event.task.note ? icon('note', 'mark') : ''}</small></li>`;
+const eventCard = (event) => `<li class="slot event ${tint(event.category)}" data-id="${event.task.id}" data-day="${event.day}" style="--length: 0">${eventSign(event)}<button class="name" data-todo-do="edit-event">${esc(event.task.text)}</button><small class="hours">${hours(event)}${event.task.note ? icon('note', 'mark') : ''}</small></li>`;
 
 const ABOUT_BLOCKS = '<p>A time block is a part of your day for one thing, like “Study, 3:30 to 5:00 PM”. Put to-dos into it, or leave them in Any time.</p>';
 
@@ -98,7 +104,7 @@ function clockOf(now, block, next) {
   if (!block) return { part: 0, words: nextWords, buttons: start };
   if (block.isDone) return { part: 1, words: `${esc(block.task.text)} is finished.<br>${nextWords}`, buttons: start };
   const time = timer.minutesOf();
-  const part = (time - block.start) / (block.end - block.start);
+  const part = partOver(block, time);
   const words = `${showLength(Math.ceil(block.end - time))} left`;
   return { part, words, buttons: start + button('toggle', 'Done') };
 }
@@ -196,19 +202,19 @@ async function saveBlock(values, form, submitter) {
   const [text, day] = [clean(values.get('text')), values.get('day')];
   if (!text) throw new Error('Write a name first.');
   const { time, minutes } = chosenTimes(values);
-  const { repeat, weekdays } = chosenRepeat(values);
-  const row = { text, note: clean(values.get('note')), category_id: await chosenCategory(values, form), day, repeat, weekdays, time, minutes };
+  const repeating = chosenRepeat(values);
+  const row = { text, note: clean(values.get('note')), category_id: await chosenCategory(values, form), day, ...repeating, time, minutes };
   closeSheet();
   if (!block) {
     sayFirstDay(row);
     const adding = data.addTask(row);
     await doing(adding);
-    if (submitter?.value === ANOTHER) newBlock((await adding).day, { repeat, weekdays, category: data.todos().categories.find((one) => one.id === row.category_id) });
+    if (submitter?.value === ANOTHER) newBlock((await adding).day, { ...repeating, category: data.todos().categories.find((one) => one.id === row.category_id) });
     return;
   }
   const isSamePattern = isSameRepeat(block.task, row);
   if (!isSamePattern) sayFirstDay(row);
-  const isSame = repeat && isSamePattern && day === block.day; // it keeps its row and its days
+  const isSame = row.repeat && isSamePattern && day === block.day; // it keeps its row and its days
   if (isSame && values.has('only-day')) {
     await doing(data.save(block, { ...row, time: block.task.time, minutes: block.task.minutes }));
     return doing(data.retime(block, time, minutes));

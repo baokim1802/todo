@@ -26,6 +26,10 @@ create index if not exists todo_categories_changed on public.todo_categories (us
 -- A color like #3f7fbf. Categories from older versions of the app have a name instead.
 alter table public.todo_categories drop constraint if exists todo_categories_color_check;
 alter table public.todo_categories add  constraint todo_categories_color_check check (color in ('red', 'peach', 'butter', 'green', 'sky', 'pink', 'cocoa', 'gray') or color ~ '^#[0-9a-f]{6}$');
+-- The icon you chose, like cake. Empty: the app takes the one that goes with the name.
+alter table public.todo_categories add column if not exists icon text;
+alter table public.todo_categories drop constraint if exists todo_categories_icon;
+alter table public.todo_categories add  constraint todo_categories_icon check (icon ~ '^[a-z]{1,20}$');
 
 -- One row per to-do. One that repeats is a single row too: its days are worked out from "day" and "repeat".
 create table if not exists public.todo_tasks (
@@ -52,6 +56,11 @@ create index if not exists todo_tasks_changed on public.todo_tasks (user_id, upd
 alter table public.todo_tasks add column if not exists weekdays int[];
 alter table public.todo_tasks drop constraint if exists todo_tasks_weekdays;
 alter table public.todo_tasks add  constraint todo_tasks_weekdays check (weekdays is null or (cardinality(weekdays) between 1 and 7 and weekdays <@ array[0, 1, 2, 3, 4, 5, 6]));
+
+-- 2 for one that comes every 2 days, weeks, months or years, counted from its first day. Empty: it comes each time.
+alter table public.todo_tasks add column if not exists every int;
+alter table public.todo_tasks drop constraint if exists todo_tasks_every;
+alter table public.todo_tasks add  constraint todo_tasks_every check (every is null or (every between 1 and 99 and repeat is not null and repeat <> 'weekday'));
 
 -- A time block of the day, like "Study, 15:30, 90 minutes", is a row here too. It has "minutes"; a to-do has none.
 alter table public.todo_tasks add column if not exists minutes  int;  -- 0: a moment, like "Wake up"

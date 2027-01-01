@@ -73,5 +73,5 @@ test('a name that would be read as something else stays right while nobody chang
 });
 test('to-dos, whole days, birthdays and single blocks are not in the schedule', () => {
   const isIn = (values) => isInSchedule(task({ time: '09:00', minutes: 30, repeat: REPEAT.WEEK, ...values }));
-  assert.deepEqual([{}, { is_event: true }, { minutes: null }, { repeat: null }, { repeat: REPEAT.YEAR }, { repeat: REPEAT.MONTH }].map(isIn), [true, true, false, false, false, false]);
+  assert.deepEqual([{}, { is_event: true }, { minutes: null }, { repeat: null }, { repeat: REPEAT.YEAR }, { repeat: REPEAT.MONTH }, { every: 2 }].map(isIn), [true, true, false, false, false, false, false]);
 });

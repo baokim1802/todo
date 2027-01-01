@@ -1,29 +1,29 @@
 // The weekly schedule as text, one line for each time block or event, and back. Nothing here is saved or shown.
 import { weekdayOf } from './dates.js';
 import { categoryOf, compareLines, joinLine, nameOf, readName } from './text-lines.js';
-import { MIDNIGHT, isEvent, toMinutes, toTime, weekdaysOf } from './todo-list.js';
+import { MIDNIGHT, everyOf, isEvent, toMinutes, toTime, weekdaysOf } from './todo-list.js';
 import { REPEAT } from './todo-rules.js';
 
 const WEEK = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 const SHORT = 3; // letters of a short name, like "mon"
-const WORK_DAYS = [0, 1, 2, 3, 4]; // places in WEEK
+export const WORK_DAYS = [0, 1, 2, 3, 4]; // places in WEEK
 const EVERY_DAY = 'every day';
 const MONDAY_TO_FRIDAY = 'mon-fri';
 const EVENT = 'event:'; // stands before the name of an event
 const HOUR = 60;
 const NOON = 12 * HOUR;
 
-const ALL_DAYS = WEEK.map((_, i) => i);
-const isSameDays = (a, b) => a.join() === b.join();
+export const ALL_DAYS = WEEK.map((_, i) => i);
+export const isSameDays = (a, b) => a.join() === b.join();
 /** The place in WEEK of a weekday that counts from 0 for Sunday, and back. */
-const placeOf = (weekday) => (weekday + WEEK.length - 1) % WEEK.length;
-const weekdayAt = (place) => (place + 1) % WEEK.length;
-const inOrder = (places) => [...new Set(places)].sort((a, b) => a - b);
+export const placeOf = (weekday) => (weekday + WEEK.length - 1) % WEEK.length;
+export const weekdayAt = (place) => (place + 1) % WEEK.length;
+export const inOrder = (places) => [...new Set(places)].sort((a, b) => a - b);
 
 // ---------- to text ----------
 
-/** True for what the schedule shows: a time block, or an event with a time, that repeats on days of the week. */
-export const isInSchedule = (task) => Number.isInteger(task.minutes) && [REPEAT.DAY, REPEAT.WEEKDAY, REPEAT.WEEK].includes(task.repeat);
+/** True for what the schedule shows: a time block, or an event with a time, that comes every week. */
+export const isInSchedule = (task) => Number.isInteger(task.minutes) && everyOf(task) === 1 && [REPEAT.DAY, REPEAT.WEEKDAY, REPEAT.WEEK].includes(task.repeat);
 
 function daysOf(task) {
   if (task.repeat === REPEAT.DAY) return ALL_DAYS;
@@ -31,12 +31,12 @@ function daysOf(task) {
 }
 /** 570 -> "9:30am" */
 const showTime = (minutes) => `${Math.floor(minutes / HOUR) % 12 || 12}:${String(minutes % HOUR).padStart(2, '0')}${minutes % MIDNIGHT < NOON ? 'am' : 'pm'}`;
-function showDays(days) {
+export function showDays(days) {
   if (isSameDays(days, ALL_DAYS)) return EVERY_DAY;
   return isSameDays(days, WORK_DAYS) ? MONDAY_TO_FRIDAY : days.map((place) => WEEK[place].slice(0, SHORT)).join(' ');
 }
 const kindOf = (one) => (one.isEvent ? EVENT : '');
-const showTimes = ({ start, end }) => (start === end ? showTime(start) : `${showTime(start)}-${showTime(end)}`);
+export const showTimes = ({ start, end }) => (start === end ? showTime(start) : `${showTime(start)}-${showTime(end)}`);
 const showLine = (entry) => joinLine([showDays(entry.days), showTimes(entry), kindOf(entry), entry.text], entry.category);
 
 /** What one line says, for a block or event that is there already. */
@@ -50,7 +50,7 @@ export const toText = (tasks, categories) => entriesOf(tasks, categories).map(sh
 
 // ---------- from text ----------
 
-const TIME = String.raw`\d{1,2}(?::\d{2})?(?:\s*[ap]m)?`;
+export const TIME = String.raw`\d{1,2}(?::\d{2})?(?:\s*[ap]m)?`;
 const LINE = new RegExp(String.raw`^(?<days>\D+?):? (?<from>${TIME})(?:\s*(?:[-–—]|to )\s*(?<to>${TIME}))? (?<name>(?![-–—]|[ap]m$).+)$`, 'i');
 
 function readDay(word) {
@@ -58,7 +58,7 @@ function readDay(word) {
   if (place < 0) throw new Error(`“${word}” is not a day. Write days like “mon”, “tue wed fri”, “mon-fri” or “every day”.`);
   return place;
 }
-function readDays(text) {
+export function readDays(text) {
   const words = text.toLowerCase();
   if (words === EVERY_DAY) return ALL_DAYS;
   return inOrder(words.replace(/\s*[-–—]\s*/g, '-').split(/[\s,]+/).filter(Boolean).flatMap((part) => {
@@ -76,11 +76,11 @@ function readTime(text, half = halfOf(text)) {
   return (half ? hours % 12 + (half === 'pm' ? 12 : 0) : hours) * HOUR + minutes;
 }
 /** The start and end in minutes. In "10-11am" and "11-1pm" the start has no am or pm, so it is the last such time before the end. */
-function readTimes(from, to) {
-  if (!to) return { start: readTime(from), end: readTime(from) };
-  const end = readTime(to) || MIDNIGHT;
-  const isShort = halfOf(to) && !halfOf(from) && Number(from.split(':')[0]) <= 12 && Number(from.split(':')[0]) > 0;
+export function readTimes(from, to) {
+  const end = to ? readTime(to) || MIDNIGHT : readTime(from);
+  const isShort = to && halfOf(to) && !halfOf(from) && Number(from.split(':')[0]) <= 12 && Number(from.split(':')[0]) > 0;
   const start = isShort ? ['pm', 'am'].map((half) => readTime(from, half)).find((time) => time < end) ?? end : readTime(from);
+  if (start >= MIDNIGHT || (to && end <= start)) throw new Error('The end has to be after the start, and not after midnight.');
   return { start, end };
 }
 
@@ -89,7 +89,6 @@ function readLine(line, categories) {
   if (!parts) throw new Error('Write the days, the time and the name, like “mon-fri 9:00am-10:30am Study”.');
   const days = readDays(parts.days);
   const { start, end } = readTimes(parts.from, parts.to);
-  if (start >= MIDNIGHT || (parts.to && end <= start)) throw new Error('The end has to be after the start, and not after midnight.');
   const isMeeting = parts.name.toLowerCase().startsWith(EVENT);
   const words = isMeeting ? parts.name.slice(EVENT.length).trim() : parts.name;
   return { days, start, end, isEvent: isMeeting, ...readName(words, categories) };

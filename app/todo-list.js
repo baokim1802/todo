@@ -3,6 +3,9 @@ import { addDays, daysInMonth, monthOf, sinceMonday, weekdayOf, yearOf } from '.
 import { REPEAT, STATE } from './todo-rules.js';
 
 const WORK_DAYS = 5;
+const WEEK_DAYS = 7;
+const MONTHS = 12;
+const DAY_MS = 86_400_000;
 const HOUR = 60;
 /** The end of a day, in minutes. */
 export const MIDNIGHT = 24 * HOUR;
@@ -30,24 +33,37 @@ const FITS = {
 };
 /** The weekdays of something that comes every week, from 0 for Sunday. Without its own ones it is the weekday of its first day. */
 export const weekdaysOf = (task) => task.weekdays ?? [weekdayOf(task.day)];
+/** 2 for something that comes every 2 months, and 1 for every month. */
+export const everyOf = (task) => task.every ?? 1;
+const daysBetween = (first, day) => (Date.parse(day) - Date.parse(first)) / DAY_MS;
+const mondayOf = (day) => addDays(day, -sinceMonday(day));
+// How many days, weeks, months or years are between the first day and another one.
+const STEPS = {
+  [REPEAT.DAY]: daysBetween,
+  [REPEAT.WEEK]: (first, day) => daysBetween(mondayOf(first), mondayOf(day)) / WEEK_DAYS,
+  [REPEAT.MONTH]: (first, day) => (yearOf(day) - yearOf(first)) * MONTHS + monthOf(day) - monthOf(first),
+  [REPEAT.YEAR]: (first, day) => yearOf(day) - yearOf(first),
+};
+const isItsTurn = (task, day) => everyOf(task) === 1 || STEPS[task.repeat](task.day, day) % everyOf(task) === 0;
 /** True when a repeating to-do comes on this day. */
-export const comesOn = (task, day) => day >= task.day && (!task.until || day <= task.until) && FITS[task.repeat](task.day, day, weekdaysOf(task));
+export const comesOn = (task, day) => day >= task.day && (!task.until || day <= task.until) && FITS[task.repeat](task.day, day, weekdaysOf(task)) && isItsTurn(task, day);
 /** The day of a to-do. For one that repeats it is the first day, from its day on, when it really comes. */
 export function firstDayOf(task) {
   let { day } = task;
-  while (task.repeat && !comesOn(task, day)) day = addDays(day, 1);
+  const each = { ...task, every: null }; // every 2 weeks on Tuesday starts on the next Tuesday, and counts from there
+  while (task.repeat && !comesOn(each, day)) day = addDays(day, 1);
   return day;
 }
 const weekdayKey = (task) => weekdaysOf(task).toSorted().join();
 /** True when two to-dos repeat in the same way. */
-export const isSameRepeat = (a, b) => a.repeat === b.repeat && (a.repeat !== REPEAT.WEEK || weekdayKey(a) === weekdayKey(b));
+export const isSameRepeat = (a, b) => a.repeat === b.repeat && everyOf(a) === everyOf(b) && (a.repeat !== REPEAT.WEEK || weekdayKey(a) === weekdayKey(b));
 
 export const markKey = (id, day) => `${id}:${day}`;
 export const byPosition = (a, b) => a.position - b.position || a.id.localeCompare(b.id);
 
 /**
  * Sorts the to-dos by day. `tasks`, `marks`, `categories` and `pomodoros` are the rows of the database.
- * An item is one to-do on one day: { task, day, isDone, category, block }. `day` is null for someday, and `block` is the id of its block or null.
+ * An item is one to-do on one day: { task, day, isDone, category, block }. `day` is null in the Inbox, and `block` is the id of its block or null.
  * An item of a time block is { task, day, isDone, category, start, end, own }. `start` and `end` are minutes since midnight,
  * and `own` is the time that is saved for this day: { time, minutes }.
  * An item of an event is { task, day, isDone, category, start, end }. `start` and `end` are null for the whole day.
@@ -90,7 +106,8 @@ export function createList(tasks, marks, categories, pomodoros = []) {
 
   return {
     categories: [...known.values()].sort(byPosition),
-    repeating,
+    /** Every to-do, block and event, once. */
+    all: here,
     /** The to-dos of a day, without its time blocks and events. */
     on: (day) => allOn(day).filter((task) => !isBlock(task) && !isEvent(task)).sort(byPosition).map((task) => toItem(task, day)),
     /** The time blocks of a day, the earliest first. */
@@ -99,7 +116,7 @@ export function createList(tasks, marks, categories, pomodoros = []) {
     events: (day) => allOn(day).filter(isEvent).map((task) => toItem(task, day)).sort((a, b) => isAllDay(b) - isAllDay(a) || a.start - b.start || byPosition(a.task, b.task)),
     /** The Pomodoros that were finished on a day. */
     pomodoros: (day) => pomodorosByDay.get(day) ?? [],
-    someday: () => (byDay.get(null) ?? []).map((task) => toItem(task, null)),
+    inbox: () => (byDay.get(null) ?? []).map((task) => toItem(task, null)),
     /** The single to-dos from before a day that are not done, oldest first. */
     leftBefore: (day) => single.filter((task) => task.day && task.day < day && !task.done_on && !isBlock(task) && !isEvent(task)).sort((a, b) => a.day.localeCompare(b.day) || byPosition(a, b)).map((task) => toItem(task, task.day)),
     /** One to-do on one day, or null when it is not there any more. */

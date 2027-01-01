@@ -5,6 +5,10 @@ export const TABLE = { CATEGORIES: 'todo_categories', TASKS: 'todo_tasks', MARKS
 export const REPEAT = { DAY: 'day', WEEKDAY: 'weekday', WEEK: 'week', MONTH: 'month', YEAR: 'year' };
 export const REPEAT_LABEL = { [REPEAT.DAY]: 'Every day', [REPEAT.WEEKDAY]: 'Monday to Friday', [REPEAT.WEEK]: 'Every week on…', [REPEAT.MONTH]: 'Every month', [REPEAT.YEAR]: 'Every year' };
 
+/** What can come every 2, 3 or more times, like every 2 months: the word for the form. */
+export const UNITS = { [REPEAT.DAY]: 'days', [REPEAT.WEEK]: 'weeks', [REPEAT.MONTH]: 'months', [REPEAT.YEAR]: 'years' };
+export const MAX_EVERY = 99;
+
 /** What happened to a repeating to-do on one day. */
 export const STATE = { OPEN: 'open', DONE: 'done', SKIPPED: 'skipped' };
 
@@ -16,7 +20,7 @@ export const colorOf = (category) => OLD_COLOR[category.color] ?? category.color
 export const MAX_LETTERS = { TEXT: 300, NOTE: 2000, CATEGORY: 30 };
 
 /** The screens and parts of screens. An element with data-todo="week" shows the week. */
-export const VIEW = { TODAY: 'today', WEEK: 'week', MONTH: 'month', SOMEDAY: 'someday', STATS: 'stats', THREE: 'three', LEFT: 'left' };
+export const VIEW = { TODAY: 'today', WEEK: 'week', MONTH: 'month', YEAR: 'year', YEAR_DAY: 'year-day', INBOX: 'inbox', STATS: 'stats', THREE: 'three', LEFT: 'left' };
 
 /** What the filter shows besides one category. */
 export const FILTER = { ALL: '', NONE: 'none' };

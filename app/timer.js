@@ -15,7 +15,7 @@ const GRACE = 2 * MINUTE; // when the bell is later than this, the computer was 
 // Pomodoros are finished since you started, `endsAt` and `whole` are milliseconds, and `left` has the milliseconds that are left while it is paused.
 const saved = kept('todo:timer');
 const savedOptions = kept('todo:timer-options');
-const PHONE = matchMedia('(max-width: 800px)');
+export const PHONE = matchMedia('(max-width: 800px)');
 
 /** The choices for this browser: { sound, notify }. */
 export const options = () => ({ sound: true, notify: false, ...savedOptions.load() });

@@ -5,6 +5,7 @@ import { addDays } from '../app/dates.js';
 import { PERIOD, REPEAT, STATE, colorOf } from '../app/todo-rules.js';
 import { blockAt, breakAfter } from '../app/plan.js';
 import { comesOn, createList, firstDayOf, isSameRepeat, toMinutes, toTime } from '../app/todo-list.js';
+import { ICON, ICON_PATH, iconOf, ownColor } from '../app/todo-icons.js';
 import { daysInARow, partsOf, statsOf, stepPeriod, timesInARow } from '../app/todo-stats.js';
 
 const MONDAY = '2026-12-28';
@@ -33,6 +34,19 @@ test('every week on chosen weekdays', () => {
   const meeting = { repeat: REPEAT.WEEK, weekdays: [2, 3, 5], day: '2026-12-31' };
   assert.deepEqual(daysOf(meeting, MONDAY, 14), ['2027-01-01', '2027-01-05', '2027-01-06', '2027-01-08']);
   assert.deepEqual(daysOf({ ...meeting, weekdays: [0], until: '2027-01-09' }, MONDAY, 21), ['2027-01-03']);
+});
+test('something can come every 2, 3 or 4 times, counted from its first day', () => {
+  assert.deepEqual(daysOf({ repeat: REPEAT.MONTH, every: 2, day: '2026-12-31' }, MONDAY, 200), ['2026-12-31', '2027-02-28', '2027-04-30', '2027-06-30']);
+  assert.deepEqual(daysOf({ repeat: REPEAT.MONTH, every: 4, day: '2026-10-05' }, '2026-10-01', 300), ['2026-10-05', '2027-02-05', '2027-06-05']);
+  assert.deepEqual(daysOf({ repeat: REPEAT.DAY, every: 3, day: TODAY }, MONDAY, 10), [TODAY, '2027-01-02', '2027-01-05']);
+  assert.deepEqual(daysOf({ repeat: REPEAT.YEAR, every: 2, day: '2026-05-01' }, '2026-05-01', 1100), ['2026-05-01', '2028-05-01']);
+  assert.deepEqual(daysOf({ repeat: REPEAT.WEEK, every: 2, weekdays: [1, 0], day: MONDAY }, MONDAY, 28), [MONDAY, '2027-01-03', '2027-01-11', '2027-01-17']);
+});
+test('every 2 weeks starts on the next of its weekdays, and another number is another repeat', () => {
+  const weekly = { repeat: REPEAT.WEEK, every: 2, weekdays: [2], day: TODAY };
+  assert.equal(firstDayOf(weekly), '2027-01-05');
+  assert.ok(!isSameRepeat(weekly, { ...weekly, every: null }));
+  assert.ok(isSameRepeat({ ...weekly, every: undefined }, { ...weekly, every: null }));
 });
 test('the first day of something that repeats is a day when it comes', () => {
   assert.equal(firstDayOf({ repeat: REPEAT.WEEK, weekdays: [2, 3, 5], day: '2026-12-31' }), '2027-01-01');
@@ -199,4 +213,16 @@ test('events are never left from before, and do not count in the statistics', ()
 test('a to-do is never inside an event', () => {
   const dentist = meeting('Dentist', '15:00', '16:00');
   assert.equal(listOf([dentist, task({ block_id: dentist.id })]).on(TODAY)[0].block, null);
+});
+test('a category has the icon you chose, or the one of its name, or the calendar', () => {
+  assert.equal(iconOf({ name: 'Birthday', icon: null }), ICON.CAKE);
+  assert.equal(iconOf({ name: ' anniversary ' }), ICON.HEART);
+  assert.equal(iconOf({ name: 'Health', icon: ICON.STAR }), ICON.STAR);
+  assert.equal(iconOf({ name: 'Health', icon: 'rocket' }), ICON.HEALTH, 'an icon that this version does not know');
+  for (const other of [{ name: 'Something', icon: null }, { name: 'constructor' }, null]) assert.equal(iconOf(other), ICON.CALENDAR);
+});
+test('popular names have a color of their own, and every icon can be drawn', () => {
+  assert.equal(ownColor('Birthday'), '#f9b8cf');
+  assert.equal(ownColor('Something'), null);
+  for (const icon of Object.values(ICON)) assert.match(ICON_PATH[icon], /^[mM][\d .,a-zA-Z-]+$/, icon);
 });

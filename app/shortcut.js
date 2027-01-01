@@ -19,7 +19,7 @@ const steps = ({ url, publishableKey }, key) => `<ol class="steps">
   <li>Open its arrow. Choose the method <b>POST</b>, and add one header:${copyRow('Key', 'apikey')}${copyRow('Text', publishableKey)}</li>
   <li>Choose <b>JSON</b> as the request body, and add two text fields. The first one is your key:${copyRow('Key', 'key')}${key ? copyRow('Text', key) : '<p><small>Its text is the key you copied when you made it.</small></p>'}
     The second one has the name <b>text</b>, and its text is what you typed or said in the first step.</li></ol>
-  <p>Each line becomes one to-do for today. More text fields are possible: <b>day</b> (today, tomorrow, someday, or a date like 2026-12-31), <b>time</b> (like 09:30) and <b>category</b> (its name).</p>`;
+  <p>Each line becomes one to-do for today. More text fields are possible: <b>day</b> (today, tomorrow, someday for the Inbox, or a date like 2026-12-31), <b>time</b> (like 09:30) and <b>category</b> (its name).</p>`;
 
 /** Opens the pop-up. `made` is the key that was made just now. */
 export async function shortcutSheet(db, connection, made = null) {

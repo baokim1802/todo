@@ -1,4 +1,4 @@
-// What the weekly schedule and the birthdays as text have in common: one line for each block or event. Nothing here is saved or shown.
+// What the weekly schedule and the events as text have in common: one line for each block or event. Nothing here is saved or shown.
 import { MAX_LETTERS } from './todo-rules.js';
 
 export const squeeze = (text) => text.normalize('NFC').trim().replace(/\s+/g, ' ');

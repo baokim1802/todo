@@ -3,6 +3,7 @@ import { kept } from './boxes.js';
 import { today } from './dates.js';
 import { chooseLook, lookSettings, settingsPart, showScene } from './looks.js';
 import { ask, closeSheet, esc, openSheet, toast } from './parts.js';
+import * as scroll from './scroll.js';
 import { newKey, removeKey, shortcutSheet } from './shortcut.js';
 import { chooseConnection, readHash, setupLink, signIn } from './sign-in.js';
 import { HTTP, createClient } from './supa.js';
@@ -11,11 +12,14 @@ import * as timer from './timer.js';
 import * as todayScreen from './today.js';
 import { VIEW } from './todo-rules.js';
 import * as todos from './todo-ui.js';
+import * as yearScreen from './year.js';
 
 const TITLE = 'To-do';
 const NAME = 'todo'; // what the copies on this device are called
+/** The screens and buttons that only this app has. */
+const more = { ...todayScreen.more, views: { ...todayScreen.more.views, ...yearScreen.more.views }, actions: { ...todayScreen.more.actions, ...yearScreen.more.actions } };
 const connection = kept('todo:connection');
-const NAV = [['', 'Today', VIEW.TODAY], ['week', 'Week', VIEW.WEEK], ['calendar', 'Calendar', VIEW.MONTH], ['someday', 'Someday', VIEW.SOMEDAY], ['stats', 'Stats', VIEW.STATS]];
+const NAV = [['', 'Today', VIEW.TODAY], ['week', 'Week', VIEW.WEEK], ['month', 'Month', VIEW.MONTH], ['year', 'Year', VIEW.YEAR], ['inbox', 'Inbox', VIEW.INBOX], ['stats', 'Stats', VIEW.STATS]];
 
 const $ = (selector) => document.querySelector(selector);
 let db;
@@ -29,13 +33,14 @@ function show() {
   showScene();
   if (view === VIEW.TODAY) todos.look({ day: today() }); // not the day that was chosen on another screen
   todos.draw();
+  scroll.scrollToNow();
 }
 
 const settingsSheet = () => openSheet('Settings', `<div class="settings">
   ${lookSettings()}
-  ${settingsPart('Categories', '<button class="btn" data-todo-do="categories">Names and colors</button>')}
+  ${settingsPart('Categories', '<button class="btn" data-todo-do="categories">Names, colors and icons</button>')}
   ${settingsPart('Weekly schedule', '<button class="btn" data-do="text" data-kind="weekly">Change it as text</button>')}
-  ${settingsPart('Birthdays', '<button class="btn" data-do="text" data-kind="yearly">Change them as text</button>')}
+  ${settingsPart('Events', '<button class="btn" data-do="text" data-kind="events">Change them as text</button>')}
   ${settingsPart('iPhone shortcut', '<button class="btn" data-do="shortcut">Set it up</button>')}
   ${settingsPart('Devices', '<button class="btn" data-do="copy-link">Add a device</button>')}
   ${settingsPart(`This device: ${esc(db.user.email)}`, '<button class="btn" data-do="sign-out">Sign out</button>')}</div>`);
@@ -75,8 +80,9 @@ async function start() {
   await chooseConnection(connection, link, TITLE, 'your to-dos');
   db = createClient({ ...connection.load(), storage: kept('todo:session') });
   await signIn(db, link, TITLE);
-  await todos.start({ client: db, name: NAME, hasBlocks: true, more: todayScreen.more, report: problem });
+  await todos.start({ client: db, name: NAME, hasBlocks: true, more, report: problem });
   todayScreen.start(problem);
+  scroll.start();
   document.addEventListener('click', (e) => {
     const button = e.target.closest('[data-do]');
     if (button) Promise.resolve(actions[button.dataset.do](button)).catch(problem);

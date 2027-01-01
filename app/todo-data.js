@@ -192,7 +192,7 @@ async function change(table, row, patch) {
 let lastPosition = 0;
 /** A position after all others. */
 const atTheEnd = () => (lastPosition = Math.max(lastPosition + 1, Date.now()));
-const EMPTY = { note: '', day: null, time: null, category_id: null, repeat: null, weekdays: null, until: null, done_on: null, minutes: null, block_id: null, is_event: false, is_deleted: false };
+const EMPTY = { note: '', day: null, time: null, category_id: null, repeat: null, every: null, weekdays: null, until: null, done_on: null, minutes: null, block_id: null, is_event: false, is_deleted: false };
 
 /** Adds a to-do, a time block when it has `minutes`, or an event when it has `is_event`. One that repeats starts on the first day when it comes. */
 export async function addTask(values) {
@@ -222,7 +222,7 @@ async function moveOne({ task, day, isDone }, to, position = atTheEnd(), blockId
 /** The column for the block of a to-do. It stays as it is when no block is given; null takes the to-do out of its block. */
 const inBlock = (blockId) => (blockId === undefined ? {} : { block_id: blockId });
 
-/** Moves a to-do to a day, or to someday with null, and into a block of that day when one is given. */
+/** Moves a to-do to a day, or to the Inbox with null, and into a block of that day when one is given. */
 export function moveTo(item, day, blockId) {
   if (item.day === day) return change(TABLE.TASKS, item.task, { position: atTheEnd(), ...inBlock(blockId) });
   return item.task.repeat ? moveOne(item, day, atTheEnd(), blockId) : change(TABLE.TASKS, item.task, { day, position: atTheEnd(), ...inBlock(blockId) });
@@ -253,7 +253,7 @@ export async function place(item, day, above, below, blockId) {
 }
 /** Numbers a whole list again, so there is room between its to-dos, and puts the item before `below`. */
 async function spread(item, day, below, blockId) {
-  const others = (day ? todos().on(day) : todos().someday()).filter((one) => one.task.id !== item.task.id);
+  const others = (day ? todos().on(day) : todos().inbox()).filter((one) => one.task.id !== item.task.id);
   const from = others[0].task.position;
   await Promise.all(others.map(({ task }, i) => change(TABLE.TASKS, task, { position: from + 2 * i })));
   const at = others.findIndex((one) => one.task.id === below.task.id);
@@ -263,17 +263,17 @@ async function spread(item, day, below, blockId) {
 }
 
 /**
- * Saves what was typed for a to-do: { text, note, time, category_id, day, repeat, weekdays }, and for a time block or an event also { minutes }.
+ * Saves what was typed for a to-do: { text, note, time, category_id, day, repeat, every, weekdays }, and for a time block or an event also { minutes }.
  * A new day moves only this one of something that repeats, or with `andLater` also all later ones.
  */
 export async function save(item, values, andLater = false) {
   const { task, day, isDone } = item;
-  const { day: newDay, repeat, weekdays, ...words } = values;
+  const { day: newDay, repeat, every = null, weekdays, ...words } = values;
   const first = firstDayOf(values);
   if (!task.repeat) {
     if (isBlock(task) && first !== day) await carry(task, day, task, first);
     if (!repeat) return change(TABLE.TASKS, task, { ...words, day: newDay });
-    await change(TABLE.TASKS, task, { ...words, day: first, repeat, weekdays, done_on: null });
+    await change(TABLE.TASKS, task, { ...words, day: first, repeat, every, weekdays, done_on: null });
     return isDone && first === newDay ? mark(task, first, STATE.DONE) : undefined;
   }
   // The words belong to all of its days.
@@ -283,7 +283,7 @@ export async function save(item, values, andLater = false) {
     return newDay === day ? undefined : moveOne({ ...item, task: { ...task, ...words } }, newDay);
   }
   // It repeats in another way, or on other days, from this day on. The days before stay as they were.
-  const next = { ...words, day: first, repeat, weekdays, until: null, done_on: repeat ? null : doneOn(isDone) };
+  const next = { ...words, day: first, repeat, every, weekdays, until: null, done_on: repeat ? null : doneOn(isDone) };
   let after = task;
   if (isBlock(task) && first !== day) await carry(task, day, task, first);
   if (day === task.day) await change(TABLE.TASKS, task, next);
@@ -298,7 +298,7 @@ export async function save(item, values, andLater = false) {
 }
 
 /** Changes only one day of something that repeats. It becomes one of its own, with what was typed. */
-export const saveOnly = ({ task, day }, values) => Promise.all([addTask({ ...values, repeat: null, weekdays: null }), mark(task, day, STATE.SKIPPED)]);
+export const saveOnly = ({ task, day }, values) => Promise.all([addTask({ ...values, repeat: null, every: null, weekdays: null }), mark(task, day, STATE.SKIPPED)]);
 
 const GONE = { is_deleted: true, text: '', note: '' };
 /** Deletes a to-do. One that repeats is deleted only on this day, or with `andLater` also on all days after it. */
@@ -324,12 +324,12 @@ function rememberColors(color, edited) {
 /** Takes a color out of your colors. Categories that have it keep it. */
 export const removeColor = (color) => keepColors(pickedColors().filter((one) => one !== color), [color]);
 
-/** Adds a category. `edited` is like in rememberColors. */
-export async function addCategory(name, color, edited) {
+/** Adds a category: { name, color, icon }. Without an icon it has the one of its name. `edited` is like in rememberColors. */
+export async function addCategory({ name, color, icon }, edited) {
   const id = crypto.randomUUID();
-  await Promise.all([rememberColors(color, edited), change(TABLE.CATEGORIES, { id }, { name, color, position: atTheEnd(), is_deleted: false })]);
+  await Promise.all([rememberColors(color, edited), change(TABLE.CATEGORIES, { id }, { name, color, icon, position: atTheEnd(), is_deleted: false })]);
   return id;
 }
-export const saveCategory = (category, name, color, edited) => Promise.all([rememberColors(color === colorOf(category) ? null : color, edited), change(TABLE.CATEGORIES, category, { name, color })]);
+export const saveCategory = (category, { name, color, icon }, edited) => Promise.all([rememberColors(color === colorOf(category) ? null : color, edited), change(TABLE.CATEGORIES, category, { name, color, icon })]);
 /** Deletes a category. Its to-dos stay, without a category. */
 export const removeCategory = (category) => Promise.all([rememberColors(null, new Map()), change(TABLE.CATEGORIES, category, { is_deleted: true, name: '' })]);

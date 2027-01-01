@@ -1,0 +1,21 @@
+/* The Year screen: twelve small months, and a dot in the color of its category for each event. */
+.year-page { max-width: 1440px; padding-top: 44px; padding-bottom: 20px; } .year-page .top { flex-wrap: wrap; }
+.months { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.small-month { padding: 10px 12px 8px; border-radius: 10px; background: color-mix(in srgb, var(--sheet) 70%, transparent); } .small-month.now { background: var(--sheet); box-shadow: 0 0 0 1.5px var(--wine); } .small-month h2 button { min-height: 26px; color: var(--wine); font: italic 500 19px/1.2 var(--serif); }
+.small-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); } .small-days small { text-align: center; font-size: 11px; }
+.small-days button { display: flex; flex-direction: column; align-items: center; height: 24px; padding: 0; border-radius: 6px; } .small-days b { padding: 0 5px; border-radius: 99px; font: 400 13.5px/1.1 var(--serif); font-variant-numeric: lining-nums; } .small-days .today b { background: var(--button); color: var(--on-wine); } @media (hover: hover) { .small-days button:hover { background: color-mix(in srgb, var(--rose) 25%, transparent); } }
+.small-days .plan-marks { justify-content: center; } .small-days .plan-marks .event { width: 6px; height: 6px; margin: -1px 0 0; } .small-days .today .event { margin-top: 1px; }
+/* The names of the events of a day, when you point at it. */
+.small-days button { position: relative; } .day-names { position: absolute; z-index: 3; bottom: calc(100% + 3px); left: 50%; translate: -50%; display: none; gap: 4px; width: max-content; max-width: 260px; padding: 8px 12px; border-radius: 10px; background: var(--panel); box-shadow: var(--shadow), inset 0 0 0 1px var(--line); font-size: 14px; line-height: 1.3; text-align: left; pointer-events: none; } .day-names > span { display: flex; align-items: center; gap: 8px; } .small-days button:focus-visible .day-names { display: grid; } @media (hover: hover) { .small-days button:hover .day-names { display: grid; } }
+.small-days > :is(:nth-child(7n + 1), :nth-child(7n + 2)) .day-names { left: 0; translate: 0; } .small-days > :is(:nth-child(7n), :nth-child(7n + 6)) .day-names { left: auto; right: 0; translate: 0; }
+[data-todo='year-day'] .day-plan { padding: 0 !important; }
+/* What the dots mean stands beside the months, and above them where there is no room. */
+.round-dot { flex: none; width: 11px; height: 11px; border-radius: 99px; background: var(--tint, var(--wine)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 30%, transparent); }
+.year-grid { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 18px; } .year-grid > :only-child { grid-column: 1 / -1; } .color-names { position: sticky; top: 14px; max-width: 200px; padding: 14px 18px; } .color-names ul { display: grid; gap: 8px; margin: 8px 0 0; padding: 0; list-style: none; } .color-names li { display: flex; align-items: center; gap: 9px; font-size: 15px; line-height: 1.25; }
+
+@media (min-width: 801px) and (max-width: 1100px) { .months { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 1100px) { .year-grid { grid-template-columns: minmax(0, 1fr); } .color-names { position: static; order: -1; max-width: none; } .color-names ul { display: flex; flex-wrap: wrap; gap: 6px 18px; } }
+@media (max-width: 800px) {
+  .page.year-page { padding: 34px 14px 60px; gap: 14px; } .year-page .top h1::after { display: none; }
+  .months { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .small-month { padding: 8px 5px 6px; } .small-month h2 { padding-left: 4px; } .small-days button { height: 30px; } .small-days b { padding-inline: 4px; }
+}

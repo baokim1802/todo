@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import { HTTP, createClient } from '../app/supa.js';
-import { REPEAT, STATE, TABLE } from '../app/todo-rules.js';
+import { ICON } from '../app/todo-icons.js';
+import { MAX_EVERY, REPEAT, STATE, TABLE } from '../app/todo-rules.js';
 import { PEOPLE, PUBLISHABLE_KEY, memoryStorage, startSupabase } from './local-supabase.js';
 
 let supa;
@@ -55,11 +56,23 @@ test('something can come every week on more than one weekday', async () => {
   assert.deepEqual(weekdays, [2, 3, 5]);
   for (const wrong of [[], [7], [-1], [null]]) await assert.rejects(me.insert(TABLE.TASKS, newTask({ repeat: REPEAT.WEEK, weekdays: wrong })), refused(HTTP.BAD_REQUEST), JSON.stringify(wrong));
 });
+test('something can come every 2 months', async () => {
+  const [me] = people;
+  assert.equal((await me.insert(TABLE.TASKS, newTask({ repeat: REPEAT.MONTH, every: 2 }))).every, 2);
+  for (const wrong of [{ every: 2 }, { repeat: REPEAT.MONTH, every: 0 }, { repeat: REPEAT.MONTH, every: MAX_EVERY + 1 }, { repeat: REPEAT.WEEKDAY, every: 2 }]) await assert.rejects(me.insert(TABLE.TASKS, newTask(wrong)), refused(HTTP.BAD_REQUEST), JSON.stringify(wrong));
+});
 test('a category can have any color, and the names from before still work', async () => {
   const [me] = people;
   const add = (color) => me.insert(TABLE.CATEGORIES, { id: randomUUID(), name: 'Work', color, position: 1 });
   for (const color of ['sky', '#3f7fbf']) assert.equal((await add(color)).color, color);
   for (const wrong of ['purple', '#3f7', '#3F7FBF', '#3f7fbf; color: red']) await assert.rejects(add(wrong), refused(HTTP.BAD_REQUEST), wrong);
+});
+test('a category can have an icon, or none', async () => {
+  const [me] = people;
+  const add = (values) => me.insert(TABLE.CATEGORIES, { id: randomUUID(), name: 'Birthday', color: '#f9b8cf', position: 1, ...values });
+  assert.equal((await add({})).icon, null);
+  for (const icon of Object.values(ICON)) assert.equal((await add({ icon })).icon, icon);
+  for (const wrong of ['', 'Cake', '<svg>']) await assert.rejects(add({ icon: wrong }), refused(HTTP.BAD_REQUEST), wrong);
 });
 test('a day of a repeating to-do has one mark', async () => {
   const [me] = people;
