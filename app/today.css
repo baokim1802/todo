@@ -7,8 +7,6 @@
 .tiers { display: grid; gap: 26px; }
 .today-page > .day-plan { grid-template-columns: repeat(auto-fit, minmax(240px, max-content)); margin-bottom: 0; }
 
-.today-page li:not(.done) .day-link { background: var(--button); color: var(--on-wine); }
-
 /* ---------- the day ---------- */
 .plan { display: grid; gap: 7px; list-style: none; } .plan-part > .row { gap: 0 22px; } .plan-part > p { margin-top: 8px; font: 400 17px/1.45 var(--serif); } .early + .plan:not(:last-of-type) { margin-bottom: 7px; }
 /* What is over sleeps in Earlier. The face wakes up when it is open. */
