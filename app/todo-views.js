@@ -202,10 +202,12 @@ function oneDay(at) {
 export const quick = (day, label, block = undefined) => `<form class="quick" data-todo-form="add" ${place(day, block)}><input name="text" data-key="quick" placeholder="${label}" aria-label="${label}" maxlength="${MAX_LETTERS.TEXT}" autocomplete="off" enterkeyhint="done"><button class="btn primary">Add</button></form>`;
 
 /** The year a yearly event began in and the years since then, like "1993 · 34 years old" for a birthday. Empty in its first year, and when it has no such year. */
+/** True for a category with the cake icon. Its yearly events count an age. */
+export const hasAge = (category) => iconOf(category) === ICON.CAKE;
 function sinceOf({ task, day, category }) {
   const years = yearOf(day) - yearOf(task.day);
   if (!isEvent(task) || task.repeat !== REPEAT.YEAR || everyOf(task) > 1 || task.no_year || years < 1) return '';
-  return iconOf(category) === ICON.CAKE ? ` · ${yearOf(task.day)} · ${plural(years, 'year')} old` : ` · since ${yearOf(task.day)} · ${plural(years, 'year')}`;
+  return hasAge(category) ? ` · ${yearOf(task.day)} · ${plural(years, 'year')} old` : ` · since ${yearOf(task.day)} · ${plural(years, 'year')}`;
 }
 /** One time block or event: its name, which opens it, and the time. A block also has a box to tick. */
 function planLine(item, at) {

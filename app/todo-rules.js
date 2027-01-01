@@ -8,6 +8,8 @@ export const REPEAT_LABEL = { [REPEAT.DAY]: 'Every day', [REPEAT.WEEKDAY]: 'Mond
 /** What can come every 2, 3 or more times, like every 2 months: the word for the form. */
 export const UNITS = { [REPEAT.DAY]: 'days', [REPEAT.WEEK]: 'weeks', [REPEAT.MONTH]: 'months', [REPEAT.YEAR]: 'years' };
 export const MAX_EVERY = 99;
+/** The years that a yearly event can begin in, like the year of birth. */
+export const YEARS = { FIRST: 1900, LAST: 2099 };
 
 /** A goal is a to-do for a whole week or month. It can have a day as well. */
 export const GOAL = { WEEK: 'week', MONTH: 'month' };

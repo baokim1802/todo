@@ -2,7 +2,7 @@
 import { makeDay, monthName, monthOf, weekdayOf, yearOf } from './dates.js';
 import { ALL_DAYS, TIME, WORK_DAYS, inOrder, isInSchedule, isSameDays, placeOf, readDays, readTimes, showDays, showTimes, weekdayAt } from './schedule-text.js';
 import { categoryOf, compareLines, joinLine, nameOf, readName } from './text-lines.js';
-import { everyOf, isEvent, toMinutes, toTime, weekdaysOf } from './todo-list.js';
+import { dayIn, everyOf, isEvent, toMinutes, toTime, weekdaysOf } from './todo-list.js';
 import { MAX_EVERY, REPEAT } from './todo-rules.js';
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => monthName(i + 1));
@@ -107,12 +107,6 @@ function readLine(line, categories) {
   return { ...repeating, month, date, year, ...readClock(parts), ...readName(parts.name, categories) };
 }
 
-/** The first date from a year on, or for something that repeats the last one before it, when February 29 is not in that year. */
-function dayIn({ repeat, month, date }, year) {
-  let own = year;
-  while (!makeDay(own, month, date)) own += repeat ? -1 : 1;
-  return makeDay(own, month, date);
-}
 const daysFrom = (a, b) => Math.abs(Date.parse(a) - Date.parse(b));
 /**
  * The year of a line that has none. It is the next time that the date comes, from `today` on.

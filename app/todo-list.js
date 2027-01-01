@@ -1,5 +1,5 @@
 // Works out which to-dos are on which day. Nothing here is saved or shown.
-import { addDays, daysInMonth, monthKey, monthOf, sinceMonday, weekdayOf, yearOf } from './dates.js';
+import { addDays, daysInMonth, makeDay, monthKey, monthOf, sinceMonday, weekdayOf, yearOf } from './dates.js';
 import { GOAL, REPEAT, STATE } from './todo-rules.js';
 
 const WORK_DAYS = 5;
@@ -56,6 +56,14 @@ export function firstDayOf(task) {
   while (task.repeat && !comesOn(each, day)) day = addDays(day, 1);
   return day;
 }
+/** The first date from a year on, or for something that repeats the last one before it, when February 29 is not in that year. */
+export function dayIn({ repeat, month, date }, year) {
+  let own = year;
+  while (!makeDay(own, month, date)) own += repeat ? -1 : 1;
+  return makeDay(own, month, date);
+}
+/** A yearly event on the date of `day` that began in `year`. */
+export const yearlyFrom = (day, year) => dayIn({ repeat: REPEAT.YEAR, month: monthOf(day), date: dateOf(day) }, year);
 const weekdayKey = (task) => weekdaysOf(task).toSorted().join();
 /** True when two to-dos repeat in the same way. */
 export const isSameRepeat = (a, b) => a.repeat === b.repeat && everyOf(a) === everyOf(b) && (a.repeat !== REPEAT.WEEK || weekdayKey(a) === weekdayKey(b));

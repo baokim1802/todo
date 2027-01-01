@@ -34,10 +34,11 @@ It has no reminders: an iPhone gets notifications only from a server, and this a
 ## Events
 
 - **New event** is in Today, Week and Month, and in the diary beside a page. It has a name, a day, **All day** or a time, and if you like a repeat, a category and a note. The end of the time can stay empty. For a birthday choose **Every year** and the category **Birthday**
+- **Every year** has a **Year**: the year it began in, like the year of birth. Beside it stands the **Age** for a category with the cake icon, and the **Years** for all others. Leave the year empty to show no year and no age
 - **The icon of an event** is the one of its category: a cake for Birthday, a heart for Anniversary, a cross for Health. So for a birthday the name of the person is enough
 - An event has no box to tick. It does not count in Stats and is never left from before
 - Events for the whole day are at the top of the day. Those with a time are between the time blocks in Today and Week, and at the top of the day in Month
-- **Changing one that repeats:** a new name, time, category or note changes all of them. A new day or another repeat counts from the one you opened on. **Change only this one** changes nothing else
+- **Changing one that repeats:** a new name, time, category or note changes all of them. A new day or another repeat counts from the one you opened on. With a **Year** all of them change, also those before. **Change only this one** changes nothing else
 - An event is on one day and ends by midnight. For a trip of three days let it repeat every day, and delete the later ones on the day after it
 - The diary shows the events in its To-do screen, in both of its calendars, and beside a page. Like to-dos they are not locked
 
@@ -103,7 +104,7 @@ yearly May 12 1990 Anna #Birthday
 - **A name like “Yearly review”** that comes once has `once` in front, so that it is not read as a repeat
 - **Date:** like `May 12`, `12 May` or `5/12`, the month first. `every 4 months` counts from this date. Without a year it is the next time the date comes. What repeats more often than every year can also have started a short time ago, like `monthly Dec 5` at the end of December
 - **The year of a yearly event** is the year it began in, like the year of birth in `yearly May 12 1990`. It is also in the calendar of the years since then, and its days say the year and the years since: `1990 · 37 years old` for a category with the cake icon, and `since 2015 · 12 years` for all others
-- **A yearly line without a year,** like `yearly May 12 Anna`, starts in the year you add it and says no year and no age. Take the year away from a line to hide them, or write it to show them
+- **A yearly line without a year,** like `yearly May 12 Anna`, starts in the year you add it and says no year and no age. Take the year away from a line to hide them, or write it to show them. The **Year** of the event does the same
 - **Time,** if it has one: like `3:00pm-4:00pm`, `3pm` or `15:00`. Without it the event is for the whole day
 - **A line that you change** changes on all of its days, also those before. With **Replace**, an event without a line is gone from today on
 - February 29 comes on the 28th in other years

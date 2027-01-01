@@ -308,6 +308,9 @@ export async function save(item, values, andLater = false) {
 /** Changes only one day of something that repeats. It becomes one of its own, with what was typed. */
 export const saveOnly = ({ task, day }, values) => Promise.all([addTask({ ...values, repeat: null, every: null, weekdays: null }), mark(task, day, STATE.SKIPPED)]);
 
+/** Changes something that repeats on all of its days, also those before. */
+export const saveAll = (task, values) => change(TABLE.TASKS, task, values);
+
 const GONE = { is_deleted: true, text: '', note: '' };
 /** Deletes a to-do. One that repeats is deleted only on this day, or with `andLater` also on all days after it. */
 export function remove({ task, day }, andLater) {

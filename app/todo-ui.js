@@ -1,13 +1,13 @@
 // Shows the to-dos and does what their buttons say. The to-do app and the diary both use it.
 // An element with data-todo="week" shows the week, and draw() fills it. todo-rules.js has the names of the screens.
 import { kept } from './boxes.js';
-import { addDays, addMonths, isDay, monthKey, showDay, today, weekOf, weekdayOf } from './dates.js';
+import { addDays, addMonths, isDay, monthKey, showDay, today, weekOf, weekdayOf, yearOf } from './dates.js';
 import { ask, closeSheet, esc, field, openSheet, plural, toast } from './parts.js';
 import * as data from './todo-data.js';
-import { MIDNIGHT, everyOf, firstDayOf, goalStart, isAllDay, isSameRepeat, toMinutes, toTime, weekdaysOf } from './todo-list.js';
+import { MIDNIGHT, everyOf, firstDayOf, goalStart, isAllDay, isSameRepeat, toMinutes, toTime, weekdaysOf, yearlyFrom } from './todo-list.js';
 import { stepPeriod } from './todo-stats.js';
 import { ICON, iconOf, ownColor } from './todo-icons.js';
-import { FILTER, GOAL, MAX_EVERY, MAX_LETTERS, NO_GOAL, PERIOD, REPEAT, REPEAT_LABEL, UNITS, colorOf, isFixed } from './todo-rules.js';
+import { FILTER, GOAL, MAX_EVERY, MAX_LETTERS, NO_GOAL, PERIOD, REPEAT, REPEAT_LABEL, UNITS, YEARS, colorOf, isFixed } from './todo-rules.js';
 import * as ownViews from './todo-views.js';
 
 const SYNC_MS = 60_000; // looks for changes of other devices while the app is on the screen
@@ -174,6 +174,34 @@ function editSheet(item) {
     <footer><button type="button" class="btn" data-todo-do="delete">Delete</button><button type="button" class="btn" data-todo-do="toggle">${isDone ? 'Not done' : 'Done'}</button><button class="btn primary">Save</button></footer></form>`);
 }
 
+const YEAR_LETTERS = String(YEARS.LAST).length;
+/** The year that a yearly event began in, like the year of birth. Empty when it has none. */
+/** The year that a yearly event began in, like the year of birth, and how many years ago that was. Empty when it has none. */
+const yearField = ({ repeat, no_year, day }) => `<div class="pair began">${field('Year', 'year', { value: repeat === REPEAT.YEAR && !no_year ? yearOf(day) : '', attrs: `inputmode="numeric" maxlength="${YEAR_LETTERS}" placeholder="1990" autocomplete="off"` })}
+  <div class="field years" hidden><label for="f-years"></label><output id="f-years"></output></div></div>`;
+/** The year in a text, or null when it is not a year that an event can begin in. */
+function readYear(typed) {
+  const year = Number(typed);
+  return Number.isInteger(year) && year >= YEARS.FIRST && year <= YEARS.LAST ? year : null;
+}
+/** What was typed in yearField, or null without a year and for what does not come every year. */
+function chosenYear(values, repeat) {
+  const typed = values.get('year').trim();
+  if (repeat !== REPEAT.YEAR || !typed) return null;
+  const year = readYear(typed);
+  if (!year) throw new Error(`The year has to be between ${YEARS.FIRST} and ${YEARS.LAST}, like 1990.`);
+  return year;
+}
+/** Shows the years from the year in the form to its day: the age for a birthday. Hidden without a year, and in the first year. */
+function showYears(form) {
+  const { day, year, category } = form.elements;
+  const years = isDay(day.value) && readYear(year.value.trim()) ? yearOf(day.value) - Number(year.value) : 0;
+  const info = form.querySelector('.years');
+  info.hidden = years < 1;
+  info.querySelector('label').textContent = ownViews.hasAge(categoryOf(category.value)) ? 'Age' : 'Years';
+  info.querySelector('output').textContent = years;
+}
+
 /** `event` is null for a new one. */
 function eventSheet(event, day) {
   const { text = '', note = '', repeat } = event?.task ?? {};
@@ -183,10 +211,12 @@ function eventSheet(event, day) {
     <div class="pair">${field('Day', 'day', { type: 'date', value: day, required: true })}${checkbox('all-day', 'All day', isWhole)}</div>
     <fieldset class="pair times" ${isWhole ? 'disabled' : ''}>${timeFields(event ?? {}, 'You can leave it empty')}</fieldset>
     ${repeatField(event?.task ?? {}, day)}
+    ${yearField(event?.task ?? {})}
     ${categoryField(event ? event.category : categoryOf(at.filter))}
     ${noteField(note)}
-    ${repeat ? `<div>${checkbox('only-one', 'Change only this one', false)}<p><small>Without it the name, the time, the category and the note change on all of them. A new day or another repeat counts from this one on.</small></p></div>` : ''}
+    ${repeat ? `<div>${checkbox('only-one', 'Change only this one', false)}<p><small>Without it the name, the time, the category and the note change on all of them. A new day or another repeat counts from this one on. With a year all of them change.</small></p></div>` : ''}
     <footer>${event ? '<button type="button" class="btn" data-todo-do="delete">Delete</button>' : ''}<button class="btn primary">Save</button></footer></form>`);
+  showYears(document.querySelector('.edit-todo'));
 }
 
 const deleteSheet = (item) => openSheet('Delete', `<p>“${esc(item.task.text)}” repeats. What do you want to delete?</p><footer data-id="${item.task.id}" data-day="${item.day}">
@@ -327,11 +357,15 @@ const forms = {
     const [text, day] = [clean(values.get('text')), values.get('day')];
     if (!text) throw new Error('Write a name first.');
     const times = values.has('all-day') ? { time: null, minutes: null } : chosenTimes(values);
-    const row = { text, note: clean(values.get('note')), day, ...chosenRepeat(values), ...times, is_event: true, category_id: await chosenCategory(values, form) };
     const isOnlyOne = values.has('only-one');
+    const repeating = chosenRepeat(values);
+    const year = isOnlyOne ? null : chosenYear(values, repeating.repeat);
+    const isEachYear = !isOnlyOne && repeating.repeat === REPEAT.YEAR && !repeating.every;
+    const row = { text, note: clean(values.get('note')), day: year ? yearlyFrom(day, year) : day, ...repeating, ...times, is_event: true, no_year: isEachYear && !year, category_id: await chosenCategory(values, form) };
     closeSheet();
     if (!isOnlyOne) sayFirstDay(row);
     if (!event) return doing(data.addTask(row));
+    if (year && event.task.repeat) return doing(data.saveAll(event.task, row));
     await doing(isOnlyOne ? data.saveOnly(event, row) : data.save(event, row, true));
   },
   async 'save-category'(values, form) {
@@ -459,7 +493,10 @@ function listen() {
       draw();
     }
   });
-  document.addEventListener('input', ({ target }) => { if (target.dataset.todoPick) showPicked[target.dataset.todoPick](target); });
+  document.addEventListener('input', ({ target }) => {
+    if (target.dataset.todoPick) showPicked[target.dataset.todoPick](target);
+    if (target.form?.elements.year) showYears(target.form);
+  });
   document.addEventListener('pointerdown', startDrag);
   document.addEventListener('pointermove', (e) => { if (drag) moveDrag(e); });
   document.addEventListener('pointerup', () => { if (drag) endDrag(true).catch(problem); });
