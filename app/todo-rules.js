@@ -8,8 +8,10 @@ export const REPEAT_LABEL = { [REPEAT.DAY]: 'Every day', [REPEAT.WEEKDAY]: 'Mond
 /** What happened to a repeating to-do on one day. */
 export const STATE = { OPEN: 'open', DONE: 'done', SKIPPED: 'skipped' };
 
-/** The ready colors of categories. todo.css has a rule for each. A category can also have a color of your own, like "#3f7fbf". */
-export const COLOR = { RED: 'red', PEACH: 'peach', BUTTER: 'butter', GREEN: 'green', SKY: 'sky', PINK: 'pink', COCOA: 'cocoa', GRAY: 'gray' };
+/** The colors of categories from before you could choose any color. The database still has their names. */
+const OLD_COLOR = { red: '#e2584d', peach: '#f29a5c', butter: '#f0c43c', green: '#74a856', sky: '#58a6cf', pink: '#ec86a8', cocoa: '#9a6a48', gray: '#8d9298' };
+/** The color of a category as the browser needs it, like "#3f7fbf". */
+export const colorOf = (category) => OLD_COLOR[category.color] ?? category.color;
 
 export const MAX_LETTERS = { TEXT: 300, NOTE: 2000, CATEGORY: 30 };
 

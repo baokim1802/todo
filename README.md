@@ -12,7 +12,7 @@ what you add or tick in one of them is in the other one too.
 - **Moving:** drag a to-do up, down, or to another day. On a phone hold it for a moment first
 - **Repeating:** every day, Monday to Friday, every week on the weekdays you choose (like Tuesday, Wednesday and Friday), every month or year. Other weekdays count from the day you opened. On the 31st, a shorter month uses its last day. Deleting asks if you mean only this day or also all later ones. A new day moves only this one
 - **Left from before:** what you did not finish shows again, with a button that moves all of it to today. To-dos that repeat are not in it
-- **Categories:** make your own, each with one of the ready colors or any color you like, and show only one of them with the list at the top. Change them in **Settings → Categories**
+- **Categories:** make your own, each with any color you like, and show only one of them with the list at the top. In **Settings → Categories** press one to change its name or color, or to delete it. The form shows your colors, and a **+** for any other color. Press the chosen color again to change it, or **Remove colors** to take some out of the row; categories that have such a color keep it until you change them. Each device remembers the colors you picked there before, until you sign out
 - **Without internet** everything works too. The changes wait on the device and are sent later. When two devices change different things of one to-do, both are kept; when they change the same thing, the last one that is sent wins
 - **iPhone shortcut:** add to-dos by typing or speaking, without opening the app (below)
 - **Themes and fonts:** the same ones as in the diary. Each device keeps its own choice

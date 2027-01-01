@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { addDays } from '../app/dates.js';
-import { PERIOD, REPEAT, STATE } from '../app/todo-rules.js';
+import { PERIOD, REPEAT, STATE, colorOf } from '../app/todo-rules.js';
 import { breakAfter, blockAt, fits, shift } from '../app/plan.js';
 import { MIDNIGHT, comesOn, createList, firstDayOf, isSameRepeat, toMinutes, toTime } from '../app/todo-list.js';
 import { daysInARow, partsOf, statsOf, stepPeriod, timesInARow } from '../app/todo-stats.js';
@@ -75,6 +75,10 @@ test('a to-do of a deleted category has no category', () => {
   const one = task({ category_id: 'c' });
   assert.equal(listOf([one], [], [category]).on(TODAY)[0].category.name, 'Home');
   assert.equal(listOf([one], [], [{ ...category, is_deleted: true }]).on(TODAY)[0].category, null);
+});
+
+test('the color of a category is what you chose, and one from before keeps its color', () => {
+  assert.deepEqual(['#3f7fbf', 'sky'].map((color) => colorOf({ color })), ['#3f7fbf', '#58a6cf']);
 });
 
 test('the parts of a period', () => {

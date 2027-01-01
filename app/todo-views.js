@@ -16,6 +16,8 @@ const DAY_AND_MONTH = { month: 'short', day: 'numeric' };
 const ICON = {
   back: 'M10 2 4 8l6 6', next: 'm6 2 6 6-6 6',
   again: 'M3 7a5 5 0 0 1 9-2.500M13 9a5 5 0 0 1-9 2.500M12.500 1.500v3h-3M3.500 14.500v-3h3',
+  pencil: 'M3 13l.8-3.200L10.500 3l2.500 2.500-6.800 6.700z',
+  cross: 'M4 4l8 8M12 4l-8 8',
   note: 'M3 2.500h10v11h-10zM5.500 6h5M5.500 9h3.500',
 };
 export const icon = (name, cls = '') => `<svg class="${cls}" viewBox="0 0 16 16" aria-hidden="true"><path d="${ICON[name]}"/></svg>`;
@@ -31,7 +33,7 @@ const shown = (items, { filter }) => (filter === FILTER.ALL ? items : items.filt
 /** One small snack for each to-do. It gets its color when the to-do is done. */
 const snacks = (items, max) => `<span class="snacks" role="img" aria-label="${items.filter((item) => item.isDone).length} of ${items.length} done">${items.slice(0, max).map((item) => `<i class="${item.isDone ? 'got' : ''}"></i>`).join('')}</span>`;
 
-/** The class for the color of a category: "tint-red", or "tint-3f7fbf" for a color of your own. */
+/** The class for the color of a category, like "tint-3f7fbf". todo-ui.js makes the rule for it. */
 export const tint = (category) => (category ? `tint-${category.color.replace('#', '')}` : '');
 export const keyOf = ({ task, day }) => `${task.id}:${day ?? ''}`;
 

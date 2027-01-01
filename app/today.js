@@ -203,7 +203,7 @@ async function saveBlock(values, form, submitter) {
   if (to && end <= start) throw new Error('The end has to be after the start. A block that goes past midnight needs a second block on the next day.');
   const { repeat, weekdays } = chosenRepeat(values);
   const [time, minutes] = [toTime(start), end - start];
-  const row = { text, note: clean(values.get('note')), category_id: await chosenCategory(values), has_timer: values.has('timer') && end > start, is_fixed: values.has('fixed'), day, repeat, weekdays, time, minutes };
+  const row = { text, note: clean(values.get('note')), category_id: await chosenCategory(values, form), has_timer: values.has('timer') && end > start, is_fixed: values.has('fixed'), day, repeat, weekdays, time, minutes };
   closeSheet();
   if (!block) {
     sayFirstDay(row);

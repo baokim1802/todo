@@ -23,7 +23,7 @@ create table if not exists public.todo_categories (
   unique (user_id, id)
 );
 create index if not exists todo_categories_changed on public.todo_categories (user_id, updated_at);
--- One of the ready colors, or a color of your own like #3f7fbf.
+-- A color like #3f7fbf. Categories from older versions of the app have a name instead.
 alter table public.todo_categories drop constraint if exists todo_categories_color_check;
 alter table public.todo_categories add  constraint todo_categories_color_check check (color in ('red', 'peach', 'butter', 'green', 'sky', 'pink', 'cocoa', 'gray') or color ~ '^#[0-9a-f]{6}$');
 

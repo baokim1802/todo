@@ -55,7 +55,7 @@ test('something can come every week on more than one weekday', async () => {
   assert.deepEqual(weekdays, [2, 3, 5]);
   for (const wrong of [[], [7], [-1], [null]]) await assert.rejects(me.insert(TABLE.TASKS, newTask({ repeat: REPEAT.WEEK, weekdays: wrong })), refused(HTTP.BAD_REQUEST), JSON.stringify(wrong));
 });
-test('a category has a ready color or one of your own', async () => {
+test('a category can have any color, and the names from before still work', async () => {
   const [me] = people;
   const add = (color) => me.insert(TABLE.CATEGORIES, { id: randomUUID(), name: 'Work', color, position: 1 });
   for (const color of ['sky', '#3f7fbf']) assert.equal((await add(color)).color, color);

@@ -4,12 +4,15 @@ import { openBoxes } from './boxes.js';
 import { addDays, today } from './dates.js';
 import { HTTP, isOffline } from './supa.js';
 import { createList, firstDayOf, isBlock, isSameRepeat, markKey } from './todo-list.js';
-import { STATE, TABLE } from './todo-rules.js';
+import { STATE, TABLE, colorOf } from './todo-rules.js';
 
 const BOX = { ROWS: 'rows', WAITING: 'waiting', ABOUT: 'about' };
 const VERSION = 1;
-// What the box ABOUT has: the account that the rows belong to, and for each table the time of the newest row that was asked for.
+// What the box ABOUT has: the account that the rows belong to, the colors you picked and removed, and for each table the time of the newest row that was asked for.
 const OWNER = 'owner';
+const COLORS = 'colors';
+const REMOVED_COLORS = 'removed-colors';
+const MAX_COLORS = 16; // so many of the colors you picked are remembered
 const seenOf = (table) => `seen/${table}`;
 const SEND_MS = 300; // changes that follow each other quickly are sent together
 const OVERLAP_MS = 60_000; // asks again for the last minute, so no change that was saved at the same moment is missed
@@ -33,6 +36,8 @@ let boxes;
 let onChange;
 const saved = new Map(); // "table/key" -> { id, table, row }: what the database has
 const waiting = new Map(); // "table/key" -> { id, table, about, patch, isNew, stamp }: what it does not have yet
+let picked = []; // the colors you picked on this device, the newest first
+let removed = []; // the colors you do not want to see any more. A category can still have one
 let list = null; // the to-dos sorted by day, made again after each change
 export let isOnline = true;
 /** What stops the to-dos from being saved, as text for the screen, or an empty text. */
@@ -62,6 +67,8 @@ export async function open({ client, name, changed }) {
     await boxes.clear();
     await boxes.put(BOX.ABOUT, OWNER, db.user.id);
   }
+  picked = await boxes.get(BOX.ABOUT, COLORS) ?? [];
+  removed = await boxes.get(BOX.ABOUT, REMOVED_COLORS) ?? [];
   for (const one of await boxes.all(BOX.ROWS)) saved.set(one.id, one);
   for (const one of await boxes.all(BOX.WAITING)) waiting.set(one.id, one);
 }
@@ -75,6 +82,8 @@ export async function forget() {
   await running?.catch(() => {});
   saved.clear();
   waiting.clear();
+  picked = [];
+  removed = [];
   list = null;
   await boxes.clear();
 }
@@ -293,11 +302,27 @@ export function remove({ task, day }, andLater) {
 
 // ---------- categories ----------
 
-export async function addCategory(name, color) {
+/** Your colors: those you picked on this device, the newest first, and those of all categories. Without the ones you removed. */
+export const pickedColors = () => [...new Set([...picked, ...todos().categories.map(colorOf)])].filter((color) => !removed.includes(color));
+function keepColors(colors, gone) {
+  picked = [...new Set(colors)].slice(0, MAX_COLORS);
+  removed = [...new Set([...removed, ...gone])].filter((color) => !picked.includes(color));
+  return Promise.all([boxes.put(BOX.ABOUT, COLORS, picked), boxes.put(BOX.ABOUT, REMOVED_COLORS, removed)]);
+}
+/** Remembers a new color, or null, and the colors that you changed in the row: old color -> new color. */
+function rememberColors(color, edited) {
+  const row = pickedColors().map((one) => edited.get(one) ?? one);
+  return keepColors(color && !row.includes(color) ? [color, ...row] : row, edited.keys());
+}
+/** Takes a color out of your colors. Categories that have it keep it. */
+export const removeColor = (color) => keepColors(pickedColors().filter((one) => one !== color), [color]);
+
+/** Adds a category. `edited` is like in rememberColors. */
+export async function addCategory(name, color, edited) {
   const id = crypto.randomUUID();
-  await change(TABLE.CATEGORIES, { id }, { name, color, position: atTheEnd(), is_deleted: false });
+  await Promise.all([rememberColors(color, edited), change(TABLE.CATEGORIES, { id }, { name, color, position: atTheEnd(), is_deleted: false })]);
   return id;
 }
-export const saveCategory = (category, name, color) => change(TABLE.CATEGORIES, category, { name, color });
+export const saveCategory = (category, name, color, edited) => Promise.all([rememberColors(color === colorOf(category) ? null : color, edited), change(TABLE.CATEGORIES, category, { name, color })]);
 /** Deletes a category. Its to-dos stay, without a category. */
-export const removeCategory = (category) => change(TABLE.CATEGORIES, category, { is_deleted: true, name: '' });
+export const removeCategory = (category) => Promise.all([rememberColors(null, new Map()), change(TABLE.CATEGORIES, category, { is_deleted: true, name: '' })]);

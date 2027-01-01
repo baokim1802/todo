@@ -5,7 +5,7 @@ import { ask, closeSheet, esc, field, openSheet, plural, toast } from './parts.j
 import * as data from './todo-data.js';
 import { firstDayOf, isSameRepeat, weekdaysOf } from './todo-list.js';
 import { stepPeriod } from './todo-stats.js';
-import { COLOR, FILTER, MAX_LETTERS, PERIOD, REPEAT, REPEAT_LABEL } from './todo-rules.js';
+import { FILTER, MAX_LETTERS, PERIOD, REPEAT, REPEAT_LABEL, colorOf } from './todo-rules.js';
 import * as ownViews from './todo-views.js';
 
 const SYNC_MS = 60_000; // looks for changes of other devices while the app is on the screen
@@ -30,9 +30,8 @@ const at = {
 
 // ---------- showing ----------
 
-const isOwnColor = (color) => color.startsWith('#');
-const ownColors = new CSSStyleSheet(); // a rule for each color of your own, like those in todo.css
-document.adoptedStyleSheets.push(ownColors);
+const colors = new CSSStyleSheet(); // a rule for the color of each category
+document.adoptedStyleSheets.push(colors);
 
 const drawn = new WeakMap(); // element -> the HTML it has now, so an element that stays the same is left alone
 
@@ -40,7 +39,7 @@ const drawn = new WeakMap(); // element -> the HTML it has now, so an element th
 export function draw() {
   if (drag?.isMoving) return; // the end of the drag draws again
   if (at.filter !== FILTER.ALL && at.filter !== FILTER.NONE && !data.todos().categories.some((one) => one.id === at.filter)) at.filter = FILTER.ALL;
-  ownColors.replaceSync(data.todos().categories.filter((one) => isOwnColor(one.color)).map((one) => `.${ownViews.tint(one)} { --tint: ${one.color}; }`).join('\n'));
+  colors.replaceSync(data.todos().categories.map((one) => `.${ownViews.tint(one)} { --tint: ${colorOf(one)}; }`).join('\n'));
   for (const host of document.querySelectorAll('[data-todo]')) {
     const html = `${data.trouble ? `<p class="notice trouble">${data.trouble}</p>` : ''}${views[host.dataset.todo](at, host.dataset)}`;
     if (drawn.get(host) === html && host.firstChild) continue;
@@ -89,14 +88,14 @@ const chips = (name, options, chosen) => `<div class="row">${options.map(([value
 const NEW = 'new'; // the choice that makes a category while you edit a to-do
 
 export const categoryField = (category) => `<fieldset><legend>Category</legend>${chips('category', [['', 'None'], ...data.todos().categories.map((one) => [one.id, `<i class="dot ${ownViews.tint(one)}"></i>${esc(one.name)}`]), [NEW, 'New…']], category?.id ?? '')}
-      <div class="new-category"><input name="new-category" maxlength="${MAX_LETTERS.CATEGORY}" placeholder="Name of the new category" aria-label="Name of the new category" autocomplete="off">${colorField(nextColor())}</div></fieldset>`;
-/** The id of the chosen category, or null. A new one is made first. */
-export async function chosenCategory(values) {
+      <div class="new-category"><input name="new-category" maxlength="${MAX_LETTERS.CATEGORY}" placeholder="Name of the new category" aria-label="Name of the new category" autocomplete="off">${colorField(null)}</div></fieldset>`;
+/** The id of the category that is chosen in a form, or null. A new one is made first. */
+export async function chosenCategory(values, form) {
   const chosen = values.get('category') || null;
   if (chosen !== NEW) return chosen;
   const name = clean(values.get('new-category'));
   if (!name) throw new Error('Write the name of the new category first.');
-  return data.addCategory(name, chosenColor(values));
+  return data.addCategory(name, chosenColor(values), editedColors(form));
 }
 /**
  * The choice how often a to-do or block repeats, and on which weekdays. `day` is the day in the same form, or null.
@@ -146,21 +145,54 @@ const deleteSheet = (item) => openSheet('Delete', `<p>“${esc(item.task.text)}�
   <button class="btn" data-todo-do="delete-one">Only this day</button><button class="btn primary" data-todo-do="delete-later">This day and all later ones</button></footer>`);
 
 const categoriesSheet = () => openSheet('Categories', `<ul class="category-list">${data.todos().categories.map((one) => `<li><button data-todo-do="edit-category" data-category="${one.id}"><i class="dot ${ownViews.tint(one)}"></i>${esc(one.name)}</button></li>`).join('')}</ul>
+  ${data.todos().categories.length ? '<p><small>Press a category to change its name or color, or to delete it.</small></p>' : ''}
   <footer><button class="btn primary" data-todo-do="edit-category">New category</button></footer>`);
 
-/** The first color that no category has yet. */
-const nextColor = () => { const used = new Set(data.todos().categories.map((one) => one.color)); return Object.values(COLOR).find((color) => !used.has(color)) ?? COLOR.RED; };
-const OWN = 'own'; // the choice of a color that is not one of the ready ones
-const FIRST_OWN_COLOR = '#7a6fd0'; // what the choice of an own color starts with
-function colorField(chosen) {
-  const isOwn = isOwnColor(chosen);
-  return `<fieldset class="colors"><legend>Color</legend>${Object.values(COLOR).map((color) => `<label title="${color}"><input type="radio" name="color" value="${color}" ${color === chosen ? 'checked' : ''} aria-label="${color}"><i class="dot tint-${color}"></i></label>`).join('')}<label class="own-color"><input type="radio" name="color" value="${OWN}" ${isOwn ? 'checked' : ''} aria-label="Your own color"><input type="color" name="own-color" value="${isOwn ? chosen : FIRST_OWN_COLOR}" aria-label="Choose your own color" title="Your own color"><small>Your own</small></label></fieldset>`;
+/** One color of the row. When it is chosen, pressing it again opens the color picker to change it. */
+const swatch = (color, isChosen) => `<label class="swatch" style="--tint: ${color}"><input type="radio" name="color" value="${color}" ${isChosen ? 'checked' : ''} aria-label="${color}"><input type="color" value="${color}" data-todo-pick="edit" aria-label="Change this color" title="Change this color">${ownViews.icon('pencil')}<button type="button" data-todo-do="remove-color" aria-label="Remove the color ${color}">${ownViews.icon('cross')}</button></label>`;
+const REMOVE_COLORS = 'Remove colors';
+const FIRST_COLOR = '#7a6fd0'; // where the color picker starts when you have no colors yet
+/** Shows a cross on each color, or takes the crosses away again. */
+function showCrosses(field, isOn) {
+  field.classList.toggle('is-removing', isOn);
+  field.querySelector('[data-todo-do=remove-colors]').textContent = isOn ? 'Done' : REMOVE_COLORS;
 }
-const chosenColor = (values) => (values.get('color') === OWN ? values.get('own-color') : values.get('color'));
+/** Your colors in a row, and a plus that opens the color picker. `chosen` is null for a new category. */
+function colorField(chosen) {
+  const colors = data.pickedColors();
+  return `<fieldset class="colors"><legend>Color <span class="star" aria-hidden="true">*</span></legend><div>${colors.map((color) => swatch(color, color === chosen)).join('')}<label class="plus" title="Another color"><input type="color" value="${chosen ?? colors[0] ?? FIRST_COLOR}" data-todo-pick="add" aria-label="Another color"></label></div><p><small>Press the chosen color again to change it.</small> <button type="button" class="link" data-todo-do="remove-colors">${REMOVE_COLORS}</button></p></fieldset>`;
+}
+/** Shows the color of the picker in the row. Nothing is kept until the form is saved. */
+const showPicked = {
+  /** A new color, which is chosen at once. */
+  add(picker) {
+    const plus = picker.closest('.plus');
+    plus.parentElement.querySelector('.is-new')?.remove();
+    plus.insertAdjacentHTML('beforebegin', swatch(picker.value, true));
+    plus.previousElementSibling.classList.add('is-new');
+  },
+  /** Another color in the place of the chosen one. */
+  edit(picker) {
+    const own = picker.closest('.swatch');
+    const choice = own.querySelector('[name=color]');
+    if (!own.matches('.is-new')) own.dataset.from ??= choice.value;
+    choice.value = picker.value;
+    choice.setAttribute('aria-label', picker.value);
+    own.style.setProperty('--tint', picker.value);
+  },
+};
+/** The colors that were changed in the row of a form: old color -> new color. */
+const editedColors = (form) => new Map([...form.querySelectorAll('.swatch[data-from]')].map((own) => [own.dataset.from, own.querySelector('[name=color]').value]));
+/** The chosen color. Without a choice a category keeps the one it has. */
+function chosenColor(values, category) {
+  const color = values.get('color') ?? (category ? colorOf(category) : null);
+  if (!color) throw new Error('Choose a color first. The plus opens all colors.');
+  return color;
+}
 const categoryOf = (id) => data.todos().categories.find((one) => one.id === id);
 function categorySheet(category) {
   openSheet(category ? 'Edit category' : 'New category', `<form data-todo-form="save-category" data-category="${category?.id ?? ''}">${field('Name', 'name', { value: category?.name ?? '', required: true, attrs: `maxlength="${MAX_LETTERS.CATEGORY}" autocomplete="off"` })}
-    ${colorField(category?.color ?? nextColor())}
+    ${colorField(category ? colorOf(category) : null)}
     <footer>${category ? '<button type="button" class="btn" data-todo-do="delete-category">Delete</button>' : ''}<button class="btn primary">Save</button></footer></form>`);
 }
 
@@ -190,6 +222,13 @@ const actions = {
   'show-left'({ dataset }) { openSheet('Left from before', `<div data-todo="left" data-before="${dataset.before}"></div>`); draw(); },
   categories: categoriesSheet,
   'edit-category': ({ dataset }) => categorySheet(categoryOf(dataset.category)),
+  'remove-colors'(el) { const field = el.closest('.colors'); showCrosses(field, !field.matches('.is-removing')); },
+  async 'remove-color'(el) {
+    const [field, own] = [el.closest('.colors'), el.closest('.swatch')];
+    own.remove();
+    if (!field.querySelector('.swatch')) showCrosses(field, false);
+    if (!own.matches('.is-new')) await data.removeColor(own.dataset.from ?? own.querySelector('[name=color]').value);
+  },
   async 'delete-category'(el) {
     const category = categoryOf(el.closest('form').dataset.category);
     if (!await ask(`Delete the category “${category.name}”? Its to-dos stay.`, 'Delete', 'Keep it')) return;
@@ -215,7 +254,7 @@ const forms = {
     const { repeat, weekdays } = chosenRepeat(values);
     if (!text) throw new Error('Write what there is to do first.');
     if (repeat && !day) throw new Error('A to-do that repeats needs a day to start on.');
-    const category = await chosenCategory(values);
+    const category = await chosenCategory(values, form);
     const block = values.has('block') ? { block_id: values.get('block') || null } : {};
     const row = { text, note: clean(values.get('note')), time: values.get('time') || null, category_id: category, ...block, day, repeat, weekdays };
     closeSheet();
@@ -226,7 +265,8 @@ const forms = {
     const name = clean(values.get('name'));
     if (!name) throw new Error('Write a name first.');
     const category = categoryOf(form.dataset.category);
-    await doing(category ? data.saveCategory(category, name, chosenColor(values)) : data.addCategory(name, chosenColor(values)));
+    const color = chosenColor(values, category);
+    await doing(category ? data.saveCategory(category, name, color, editedColors(form)) : data.addCategory(name, color, editedColors(form)));
     categoriesSheet();
   },
 };
@@ -295,7 +335,6 @@ let problem = console.error;
 function listen() {
   document.addEventListener('click', (e) => {
     if (isAfterDrag) { e.preventDefault(); e.stopPropagation(); return; }
-    if (e.target.matches('[name=own-color]')) e.target.previousElementSibling.checked = true; // the color you open is also the one you choose
     const button = e.target.closest('[data-todo-do]');
     if (button) Promise.resolve(actions[button.dataset.todoDo](button)).catch(problem);
   }, true);
@@ -323,6 +362,7 @@ function listen() {
       draw();
     }
   });
+  document.addEventListener('input', ({ target }) => { if (target.dataset.todoPick) showPicked[target.dataset.todoPick](target); });
   document.addEventListener('pointerdown', startDrag);
   document.addEventListener('pointermove', (e) => { if (drag) moveDrag(e); });
   document.addEventListener('pointerup', () => { if (drag) endDrag(true).catch(problem); });
