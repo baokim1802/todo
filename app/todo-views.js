@@ -71,7 +71,7 @@ export function hours({ start, end }) {
   const [from, to] = [showTime(start), showTime(end)];
   return `${from.slice(-2) === to.slice(-2) ? from.slice(0, -3) : from} – ${to}`;
 }
-/** The paper tape on the top right corner of a block that says how long it is: "1h 30m". A block without an end has none. */
+/** The paper tape in the top right corner of a block that says how long it is: "1h 30m". A block without an end has none. */
 export function lengthTape({ start, end }) {
   if (start === end) return '';
   return `<span class="length" role="img" aria-label="${showLength(end - start)}">${shortLength(end - start)}</span>`;
@@ -185,7 +185,7 @@ export const quick = (day, label, block = undefined) => `<form class="quick" dat
 function planLine(item, at) {
   const { task, day, category, isDone } = item;
   const [cls, sign, action] = isEvent(task) ? ['event', eventSign(item), 'edit-event'] : [isDone ? 'done' : '', tickBox(item, at), 'edit-block'];
-  return `<li class="${cls} ${tint(category)}" data-id="${task.id}" data-day="${day}">${sign}<button class="what" data-todo-do="${action}" data-key="edit:${keyOf(item)}">${esc(task.text)}<small>${hours(item)}${marksOf(task)}</small>${isBlock(task) ? lengthTape(item) : ''}</button></li>`;
+  return `<li class="${cls} ${tint(category)}" data-id="${task.id}" data-day="${day}">${sign}<button class="what" data-todo-do="${action}" data-key="edit:${keyOf(item)}">${isBlock(task) ? lengthTape(item) : ''}${esc(task.text)}<small>${hours(item)}${marksOf(task)}</small></button></li>`;
 }
 /** The names of the events of a day, for the calendar of the diary. */
 export const eventNames = (day) => data.todos().events(day).map((event) => `<span class="${tint(event.category)}">${smallSign(event)}${esc(event.task.text)}</span>`).join('');

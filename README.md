@@ -43,7 +43,7 @@ It has no reminders: an iPhone gets notifications only from a server, and this a
 ## Time blocks and the timer
 
 - **A time block** is a part of the day for one thing, like "Study, 3:30 to 5:00 PM". It has a box to tick, and it can repeat like a to-do. Without an end it is a moment, like "Wake up". Its color is the color of its category. A block ends by midnight
-- **How long it is** stands on a small strip of paper tape on its top right corner, like “1h 30m”. A block without an end has none. In Today the block of now gets darker from left to right as its time passes. A block that you ticked is crossed out
+- **How long it is** stands on a small strip of paper tape in its top right corner, like “1h 30m”. A block without an end has none. In Today the block of now gets darker from left to right as its time passes. A block that you ticked is crossed out
 - **To-dos** go into a block (drag them, or press the words and choose the block) or stay in **Any time**. When a block is over, the app asks where its open to-dos go
 - **A block never moves by itself.** It changes only when you open it and give it another time
 - **Pomodoros:** press **Start a Pomodoro** in Today when you are ready, in a block or in your free time. Nothing starts by itself. It runs 25 minutes, then a break of 5, or a long one of 15 after four. After the break it waits until you press Start again, and it goes on until you press Stop, also after the end of the block. **Focus** beside a to-do starts one for that to-do

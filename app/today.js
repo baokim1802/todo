@@ -50,7 +50,7 @@ function blockCard(block, at, items, { isNow }) {
   const isOver = day < today() || (day === today() && block.end <= time);
   const isFilling = !isDone && isGoingOn(block, time);
   return `<li class="slot ${tint(block.category)} ${isNow ? 'is-now' : ''} ${isFilling ? 'filling' : ''} ${isDone ? 'done' : ''}" data-id="${task.id}" data-day="${day}" ${hasLength(block) ? `data-drop="${day}" data-block="${task.id}"` : ''} style="--length: ${isDone ? 0 : block.end - block.start}${isFilling ? `; --over: ${(partOver(block, time) * 100).toFixed(1)}%` : ''}">
-    ${tickBox(block, at)}<button class="name" data-todo-do="edit-block">${esc(task.text)}${lengthTape(block)}</button>
+    ${tickBox(block, at)}<button class="name" data-todo-do="edit-block">${lengthTape(block)}${esc(task.text)}</button>
     <small class="hours">${about}${task.note ? icon('note', 'mark') : ''}${treats(block, day, 'small')}</small>
     ${isNow || !hasLength(block) ? '' : `<ul class="todos">${inside.map((item) => row(item, at)).join('')}</ul>${!isDone && !isOver ? addForm(day, `Add to ${esc(task.text)}`, task.id) : ''}`}</li>`;
 }
