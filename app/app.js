@@ -19,7 +19,7 @@ const NAME = 'todo'; // what the copies on this device are called
 /** The screens and buttons that only this app has. */
 const more = { ...todayScreen.more, views: { ...todayScreen.more.views, ...yearScreen.more.views }, actions: { ...todayScreen.more.actions, ...yearScreen.more.actions } };
 const connection = kept('todo:connection');
-const NAV = [['', 'Today', VIEW.TODAY], ['week', 'Week', VIEW.WEEK], ['month', 'Month', VIEW.MONTH], ['year', 'Year', VIEW.YEAR], ['inbox', 'Inbox', VIEW.INBOX], ['stats', 'Stats', VIEW.STATS], ['challenges', 'Challenges', VIEW.CHALLENGES]];
+const NAV = [['', 'Today', VIEW.TODAY], ['week', 'Week', VIEW.WEEK], ['month', 'Month', VIEW.MONTH], ['year', 'Year', VIEW.YEAR], ['inbox', 'Inbox', VIEW.INBOX], ['challenges', 'Challenges', VIEW.CHALLENGES], ['stats', 'Stats', VIEW.STATS]];
 
 const $ = (selector) => document.querySelector(selector);
 let db;
