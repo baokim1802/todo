@@ -145,8 +145,8 @@ export function leftNotice(items, before) {
   return `<p class="notice left"><span>${plural(items.length, 'to-do')} from before ${items.length === 1 ? 'is' : 'are'} not done yet.</span><button class="link" data-todo-do="move-left" data-before="${before}">Move ${items.length === 1 ? 'it' : 'them'} to today</button><button class="link" data-todo-do="show-left" data-before="${before}">Look at ${items.length === 1 ? 'it' : 'them'}</button></p>`;
 }
 
-/** The seven days of a week as buttons. */
-const strip = (day, chosen, at, max) => `<nav class="strip" aria-label="Days">${weekOf(day).map((one) => `<button data-todo-do="pick" data-day="${one}" data-drop="${one}" class="${one === today() ? 'today' : ''}" ${one === chosen ? 'aria-current="date"' : ''} aria-label="${showDay(one)}"><small>${showDay(one, { weekday: 'short' })}</small><b>${Number(one.slice(8))}</b>${snacks(shown(data.todos().on(one), at), max)}${at.isPhone ? planMarks(plannedOn(one, at)) : ''}</button>`).join('')}</nav>`;
+/** The seven days of a week as buttons, on a phone. */
+const strip = (day, at) => `<nav class="strip" aria-label="Days">${weekOf(day).map((one) => `<button data-todo-do="pick" data-day="${one}" data-drop="${one}" class="${one === today() ? 'today' : ''}" ${one === day ? 'aria-current="date"' : ''} aria-label="${showDay(one)}"><small>${showDay(one, { weekday: 'short' })}</small><b>${Number(one.slice(8))}</b>${snacks(shown(data.todos().on(one), at), FEW_SNACKS)}${planMarks(plannedOn(one, at))}</button>`).join('')}</nav>`;
 
 // ---------- the day before, the day, and the day after ----------
 
@@ -170,7 +170,7 @@ function weekTitle(days) {
   return `${showDay(from, { month: 'long', day: 'numeric' })} – ${showDay(to, isSameMonth ? { day: 'numeric' } : { month: 'long', day: 'numeric' })}`;
 }
 
-/** A computer shows the seven days on top and the note of each day below it. */
+/** A computer shows the goals on top and a note for each of the seven days below them. */
 function wideWeek(at) {
   const now = today();
   const days = weekOf(at.day);
@@ -178,10 +178,10 @@ function wideWeek(at) {
   const note = (day) => {
     const items = shown(data.todos().on(day), at);
     const hasLeft = day < now && items.some((item) => !item.isDone && !item.task.repeat);
-    return `<section class="note ${day === now ? 'now' : ''} ${isAllDone(items) ? 'all-done' : ''}" data-drop="${day}" aria-label="${showDay(day)}"><div class="lists" data-keep="${day}">${planLines(plannedOn(day, at), at)}${rows(items, at)}</div>${hasLeft ? `<button class="link" data-todo-do="move-day" data-day="${day}">Move to today</button>` : ''}${day < now ? '' : addForm(day)}</section>`;
+    return `<section class="note ${day === now ? 'now' : ''} ${isAllDone(items) ? 'all-done' : ''}" data-drop="${day}" aria-label="${showDay(day)}"><header><h3>${showDay(day, { weekday: 'short' })} ${Number(day.slice(8))}</h3>${snacks(items, WEEK_SNACKS)}</header><div class="lists" data-keep="${day}">${planLines(plannedOn(day, at), at)}${rows(items, at)}</div>${hasLeft ? `<button class="link" data-todo-do="move-day" data-day="${day}">Move to today</button>` : ''}${day < now ? '' : addForm(day)}</section>`;
   };
   return `<div class="page seven"><div class="top"><h1>${weekTitle(days)}</h1>${filterField(at)}${hideBlocks(at)}${newEvent(at.day, 'btn')}${links(at)}${isThisWeek ? '' : '<button class="btn" data-todo-do="to-today">This week</button>'}${step('back', 'step-week', 'The week before')}${step('next', 'step-week', 'The week after')}</div>
-    ${isThisWeek ? leftNotice(shown(data.todos().leftBefore(days[0]), at), days[0]) : ''}${strip(at.day, now, at, WEEK_SNACKS)}${goalsNote(GOAL.WEEK, at.day, at)}<div class="days">${days.map(note).join('')}</div></div>`;
+    ${isThisWeek ? leftNotice(shown(data.todos().leftBefore(days[0]), at), days[0]) : ''}${goalsNote(GOAL.WEEK, at.day, at)}<div class="days">${days.map(note).join('')}</div></div>`;
 }
 
 /** A phone shows one day, with the week on top. */
@@ -192,7 +192,7 @@ function oneDay(at) {
   const left = day === now ? shown(data.todos().leftBefore(now), at) : [];
   const next = addDays(day, 1);
   return `<div class="page one-day"><div class="top"><h1>${showDay(day, { weekday: 'short', month: 'long', day: 'numeric' })}</h1>${day === now ? '' : '<button class="link" data-todo-do="to-today">Today</button>'}${step('back', 'step-week', 'The week before')}${step('next', 'step-week', 'The week after')}</div>
-    <div class="tools-row">${filterField(at)}${hideBlocks(at)}${links(at)}</div>${strip(day, day, at, FEW_SNACKS)}
+    <div class="tools-row">${filterField(at)}${hideBlocks(at)}${links(at)}</div>${strip(day, at)}
     ${daySheet(day, items, at)}${goalsNote(GOAL.WEEK, day, at)}
     ${left.length ? `<section class="note"><header><h3>Left from before</h3></header>${rows(left, at, { withDay: true })}<button class="link" data-todo-do="move-left" data-before="${now}">Move all to today</button></section>` : ''}
     <section class="note" data-drop="${next}"><header><h3>${nameOf(next, showDay(next, { weekday: 'long' }))}</h3><small>${showDay(next, { weekday: 'short', ...DAY_AND_MONTH })}</small></header>${planLines(plannedOn(next, at), at)}${rows(shown(data.todos().on(next), at), at)}${addForm(next)}</section>

@@ -4,7 +4,7 @@ A to-do list for the web and iPhone, in your own [Supabase](https://supabase.com
 what you add or tick in one of them is in the other one too.
 
 - **Today:** your events, your day in time blocks, a Pomodoro timer, and on the right the goals of this week, the goals of this month, and the to-dos that have no time (below)
-- **Week:** the events, to-dos and time blocks of a week. On a computer the seven days, Monday first, with a note below each day, and the goals of the week above them. On a phone one day, with the week on top and a field at the bottom to add something fast
+- **Week:** the events, to-dos and time blocks of a week. On a computer the goals of the week on top, and below them a note for each of the seven days, Monday first. On a phone one day, with the week on top and a field at the bottom to add something fast
 - **Month:** the events, to-dos and time blocks of a month. Press a day to see its list beside the month. The goals of the month are below that list
 - **Year:** twelve small months with only the events, as dots in the color of their category. An anniversary, or any other category with the heart icon, has a small red heart instead. Beside them stands what the dots mean. At most three fit on a day. Point at a day to see the icons and the names. Press it for a pop-up with its events, where you can open each one, or go to this day, its week or its month
 - **Goals:** for a whole week or month, like “Read 2 books” (below)
