@@ -38,7 +38,7 @@ It has no reminders: an iPhone gets notifications only from a server, and this a
 ## Challenges
 
 - **New challenge** is in **Challenges**. It has a name, a start, a number of days (at most 366), and if you like a time, a link, a category and a note. Web addresses in the note can be pressed
-- **Each day** it is one of the to-dos of the day, in Today, Week, Month and the diary, with its number, like **Day 5**. Tick it there or in Challenges. Drag it into a time block if you want. It cannot go to another day
+- **Each day** it is one of the to-dos of the day, in Today, Week, Month and the diary, with its number, like **Day 5**. Tick it there or in Challenges. In Today it is on top of the day, or at its time when it has one. Drag it into a time block if you want. It cannot go to another day
 - **The link** has a button beside the to-do. With a playlist of YouTube the button opens the video of this day: paste the link of the playlist, and no key is needed
 - **Day 1 is video** says where the playlist begins. It is 2 at first, because the first video is often an introduction. **Check day 1** opens that video. A link copied from a later video of the playlist fills in its number
 - A day after the last video of the playlist opens the first video. This way of opening a playlist works today, but YouTube does not describe it anywhere, so it can change

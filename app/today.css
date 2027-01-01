@@ -17,6 +17,8 @@
 /* A card that was ticked after its time shakes a little, and then flies into Earlier. */
 .leaving { animation: shake .7s ease-in-out; } @keyframes shake { 20% { rotate: -1.1deg; } 40% { rotate: 1deg; } 60% { rotate: -.7deg; } 80% { rotate: .4deg; } } .slot.flying { position: fixed; z-index: 4; list-style: none; } .flying, .flying .tick::after { animation: none; }
 @media (prefers-reduced-motion: reduce) { .leaving, .early:hover > i { animation: none; } }
+/* A challenge without a time is a card on top of the day. It can be dragged into a block. */
+.day-challenges { display: grid; gap: 7px; margin-bottom: 7px; } :where(.day-challenges li) { --tint: var(--rose); } .plan-part .day-challenges li { align-items: center; min-height: 48px; padding: 4px 13px 4px 18px; border: 0; border-radius: 10px; background: linear-gradient(to right, var(--tint) 6px, transparent 6px), color-mix(in srgb, var(--tint) 17%, var(--sheet)); } .day-challenges .box .tick { background: none; } .day-challenges .what { font-weight: 500; font-size: 18.5px; } .day-challenges .when { padding-top: 0; }
 /* A block without a category has a color of the theme. */
 :where(.slot) { --tint: var(--rose); }
 /* A longer block is taller, up to a limit, so the whole day still fits. */

@@ -3,7 +3,7 @@ import { addDays, showDay, today } from './dates.js';
 import { closeSheet, esc, field, openSheet, plural, toast } from './parts.js';
 import * as timer from './timer.js';
 import * as data from './todo-data.js';
-import { MIDNIGHT, isAllDay, isBlock, isEvent, isSameRepeat, toMinutes, toTime } from './todo-list.js';
+import { MIDNIGHT, isAllDay, isBlock, isChallenge, isEvent, isSameRepeat, toMinutes, toTime } from './todo-list.js';
 import { GOAL, MAX_LETTERS, VIEW } from './todo-rules.js';
 import { timesInARow } from './todo-stats.js';
 import { categoryField, checkbox, chosenCategory, chosenRepeat, chosenTimes, clean, doing, draw, itemOf, noteField, repeatField, sayFirstDay, timeFields } from './todo-ui.js';
@@ -62,7 +62,8 @@ const eventCard = (event) => `<li class="slot event ${tint(event.category)}" dat
 
 const ABOUT_BLOCKS = '<p>A time block is a part of your day for one thing, like “Study, 3:30 to 5:00 PM”. Put to-dos into it, or leave them in Any time.</p>';
 
-function dayPart(at, day, blocks, events, items, current) {
+/** `challenges` is the HTML of the challenges without a time. They are on top of the day. */
+function dayPart(at, day, blocks, events, items, current, challenges) {
   const time = timer.minutesOf();
   const all = [...events, ...blocks, ...items.filter((item) => item.task.time && !item.block)].sort((a, b) => startOf(a) - startOf(b));
   const show = (item) => {
@@ -78,7 +79,7 @@ function dayPart(at, day, blocks, events, items, current) {
   const early = all.filter((item) => isOver(item) && (item.isDone || isLongOver(item)) && !isLeaving(item));
   const toTick = early.filter((item) => !isEvent(item.task));
   const list = (some) => `<ul class="plan">${some.map(show).join('')}</ul>`;
-  return `<section class="plan-part" aria-label="The day">${early.length ? `<button class="early" data-todo-do="early" aria-expanded="${isEarlyOpen}"><i></i>Earlier${toTick.length ? snacks(toTick.sort((a, b) => b.isDone - a.isDone), toTick.length) : ''}</button>${isEarlyOpen ? list(early) : ''}` : ''}${list(all.filter((item) => !early.includes(item)))}
+  return `<section class="plan-part" aria-label="The day">${challenges}${early.length ? `<button class="early" data-todo-do="early" aria-expanded="${isEarlyOpen}"><i></i>Earlier${toTick.length ? snacks(toTick.sort((a, b) => b.isDone - a.isDone), toTick.length) : ''}</button>${isEarlyOpen ? list(early) : ''}` : ''}${list(all.filter((item) => !early.includes(item)))}
     ${blocks.length ? '' : ABOUT_BLOCKS}<div class="row"><button class="link" data-todo-do="new-block" data-day="${day}">New time block</button><button class="link" data-todo-do="new-event" data-day="${day}">New event</button></div></section>`;
 }
 
@@ -214,10 +215,13 @@ export function todayView(at) {
   const current = !isToday ? null : now?.phase === PHASE.FOCUS ? timer.blockOf(now) : timer.currentBlock();
   const [allDay, timed] = [list.events(day).filter(isAllDay), list.events(day).filter((event) => !isAllDay(event))];
   const free = items.filter((item) => !item.block && !item.task.time);
-  const anyTime = `<aside class="note any-time" data-drop="${day}" data-block=""><header><h3>Any time</h3></header><ul class="todos">${free.map((item) => row(item, at, { after: isToday && !now && !item.isDone ? `<button class="link" data-todo-do="work-on">${FOCUS}</button>` : '' })).join('')}</ul>${addForm(day, 'Add a to-do', '')}</aside>`;
+  const rows = (some) => some.map((item) => row(item, at, { cls: tint(item.category), after: isToday && !now && !item.isDone ? `<button class="link" data-todo-do="work-on">${FOCUS}</button>` : '' })).join('');
+  const ofDay = free.filter((item) => isChallenge(item.task));
+  const challenges = ofDay.length ? `<ul class="todos day-challenges">${rows(ofDay)}</ul>` : '';
+  const anyTime = `<aside class="note any-time" data-drop="${day}" data-block=""><header><h3>Any time</h3></header><ul class="todos">${rows(free.filter((item) => !isChallenge(item.task)))}</ul>${addForm(day, 'Add a to-do', '')}</aside>`;
   return `<div class="page today-page"><div class="top"><h1>${showDay(day, at.isPhone ? { weekday: 'short', month: 'short', day: 'numeric' } : { weekday: 'long', month: 'long', day: 'numeric' })}</h1>${isToday ? '' : '<button class="btn" data-todo-do="to-today">Today</button>'}${step('back', 'step-day', 'The day before')}${step('next', 'step-day', 'The day after')}</div>
     ${planLines(allDay, at)}${isToday ? leftNotice(list.leftBefore(day), day) : ''}
-    <div class="today-grid ${isToday ? '' : 'two'}">${dayPart(at, day, blocks, timed, items, current)}${isToday ? nowPart(at, blocks, timed, items, now, current) : ''}<div class="tiers">${goalsNote(GOAL.WEEK, day, at, false)}${goalsNote(GOAL.MONTH, day, at, false)}${anyTime}</div></div>${at.isPhone ? quick(day, 'Add a to-do', '') : ''}</div>`;
+    <div class="today-grid ${isToday ? '' : 'two'}">${dayPart(at, day, blocks, timed, items, current, challenges)}${isToday ? nowPart(at, blocks, timed, items, now, current) : ''}<div class="tiers">${goalsNote(GOAL.WEEK, day, at, false)}${goalsNote(GOAL.MONTH, day, at, false)}${anyTime}</div></div>${at.isPhone ? quick(day, 'Add a to-do', '') : ''}</div>`;
 }
 
 // ---------- adding and changing a block ----------
