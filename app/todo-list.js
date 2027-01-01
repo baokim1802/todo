@@ -18,6 +18,8 @@ export const isEvent = (task) => Boolean(task.is_event);
 /** A time block has a length. It can be 0, for a moment like "Wake up". */
 export const isBlock = (task) => !isEvent(task) && Number.isInteger(task.minutes);
 export const isAllDay = (event) => event.start === null;
+/** A challenge, like 31 days of yoga, comes every day from its first day to its last one. Each day has a number. */
+export const isChallenge = (task) => Boolean(task.is_challenge);
 
 const dateOf = (day) => Number(day.slice(8));
 
@@ -36,6 +38,8 @@ export const weekdaysOf = (task) => task.weekdays ?? [weekdayOf(task.day)];
 /** 2 for something that comes every 2 months, and 1 for every month. */
 export const everyOf = (task) => task.every ?? 1;
 const daysBetween = (first, day) => (Date.parse(day) - Date.parse(first)) / DAY_MS;
+/** How many days a challenge has. */
+export const lengthOf = (challenge) => daysBetween(challenge.day, challenge.until) + 1;
 const mondayOf = (day) => addDays(day, -sinceMonday(day));
 /** The first day of the week or month that a goal is for. */
 export const goalStart = (goal, day) => (goal === GOAL.WEEK ? mondayOf(day) : `${monthKey(day)}-01`);
@@ -74,6 +78,7 @@ export const byPosition = (a, b) => a.position - b.position || a.id.localeCompar
 /**
  * Sorts the to-dos by day. `tasks`, `marks`, `categories` and `pomodoros` are the rows of the database.
  * An item is one to-do on one day: { task, day, isDone, category, block }. `day` is null in the Inbox and for a goal without a day, and `block` is the id of its block or null.
+ * One of a challenge also has `number`, which is 5 on its fifth day.
  * An item of a time block is { task, day, isDone, category, start, end, own }. `start` and `end` are minutes since midnight,
  * and `own` is the time that is saved for this day: { time, minutes }.
  * An item of an event is { task, day, isDone, category, start, end }. `start` and `end` are null for the whole day.
@@ -109,7 +114,8 @@ export function createList(tasks, marks, categories, pomodoros = []) {
   }
   function ownPart(task, day) {
     if (isEvent(task)) return eventTimes(task);
-    return isBlock(task) ? timesOf(task, day) : { block: blockOf(task, day) };
+    if (isBlock(task)) return timesOf(task, day);
+    return { block: blockOf(task, day), ...(isChallenge(task) ? { number: daysBetween(task.day, day) + 1 } : {}) };
   }
   const toItem = (task, day) => ({
     task, day, isDone: task.repeat ? stateOf(task, day) === STATE.DONE : Boolean(task.done_on), category: categoryOf(task), ...ownPart(task, day),
@@ -138,6 +144,8 @@ export function createList(tasks, marks, categories, pomodoros = []) {
     goalsBefore: (goal, from) => single.filter((task) => task.goal === goal && task.goal_from < from && !task.done_on).map((task) => toItem(task, task.day)),
     /** The single to-dos from before a day that are not done, oldest first. Goals are not in it, because they stay in their week or month. */
     leftBefore: (day) => single.filter((task) => task.day && task.day < day && !task.done_on && !task.goal && !isBlock(task) && !isEvent(task)).sort((a, b) => a.day.localeCompare(b.day) || byPosition(a, b)).map((task) => toItem(task, task.day)),
+    /** The challenges, the first one to start first: { task, category, days }. `days` has an item for each day. */
+    challenges: () => here.filter(isChallenge).sort((a, b) => a.day.localeCompare(b.day) || byPosition(a, b)).map((task) => ({ task, category: categoryOf(task), days: Array.from({ length: lengthOf(task) }, (_, i) => toItem(task, addDays(task.day, i))) })),
     /** One to-do on one day, or null when it is not there any more. */
     find(id, day) {
       const task = byId.get(id);

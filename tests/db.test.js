@@ -2,9 +2,10 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
+import { addDays } from '../app/dates.js';
 import { HTTP, createClient } from '../app/supa.js';
 import { ICON } from '../app/todo-icons.js';
-import { GOAL, MAX_EVERY, REPEAT, STATE, TABLE } from '../app/todo-rules.js';
+import { CHALLENGE, GOAL, MAX_EVERY, REPEAT, STATE, TABLE } from '../app/todo-rules.js';
 import { PEOPLE, PUBLISHABLE_KEY, memoryStorage, startSupabase } from './local-supabase.js';
 
 let supa;
@@ -116,6 +117,15 @@ test('a goal has the first day of its week or month, with or without a day', asy
   for (const right of [week, month, { ...week, day: null }]) assert.equal((await me.insert(TABLE.TASKS, newTask(right))).goal_from, right.goal_from);
   const wrong = [{ goal: GOAL.WEEK }, { goal_from: '2026-12-28' }, { ...week, goal_from: '2026-12-29' }, { ...month, goal_from: '2026-12-02' }, { ...month, goal: 'year' }, { ...week, repeat: REPEAT.DAY }, { ...week, is_event: true }, { ...week, time: '09:00', minutes: 30 }];
   for (const values of wrong) await assert.rejects(me.insert(TABLE.TASKS, newTask(values)), refused(HTTP.BAD_REQUEST), JSON.stringify(values));
+});
+test('a challenge comes every day and has a last day, and only a challenge has a link', async () => {
+  const [me] = people;
+  const add = (values) => me.insert(TABLE.TASKS, newTask({ repeat: REPEAT.DAY, until: '2027-01-29', is_challenge: true, ...values }));
+  const { link, first_video } = await add({ link: 'https://youtu.be/abc', first_video: 2 });
+  assert.deepEqual([link, first_video], ['https://youtu.be/abc', 2]);
+  assert.equal((await add({ until: addDays('2026-12-30', CHALLENGE.MAX_DAYS - 1) })).link, '');
+  const wrong = [{ until: null }, { until: '2026-12-29' }, { until: addDays('2026-12-30', CHALLENGE.MAX_DAYS) }, { repeat: null }, { repeat: REPEAT.WEEK }, { every: 2 }, { is_event: true }, { time: '09:00', minutes: 30 }, { link: 'javascript:alert(1)' }, { link: 'https://youtu.be/abc', is_challenge: false }, { first_video: 0 }, { first_video: CHALLENGE.MAX_VIDEO + 1 }];
+  for (const values of wrong) await assert.rejects(add(values), refused(HTTP.BAD_REQUEST), JSON.stringify(values));
 });
 test('blocks and Pomodoros belong to one person', async () => {
   const [me, other] = people;

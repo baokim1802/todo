@@ -2,3 +2,5 @@
 .steps { padding-left: 22px; } .steps li { margin: 0 0 14px; padding-left: 4px; }
 .copy { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; align-items: center; gap: 10px; margin-top: 6px; padding: 5px 6px 5px 14px; border-radius: 12px; background: var(--sheet); } .copy code { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 14px; } .copy .btn { min-height: 34px; padding: 0 14px 1px; }
 textarea.many { display: block; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; font: 400 16px/1.7 ui-monospace, monospace; resize: vertical; } .settings .whole { flex-basis: 100%; overflow-wrap: anywhere; }
+/* The seven names fit beside each other on a phone. */
+@media (max-width: 800px) { #nav { gap: 0; } #nav a { padding: 0 2px; font-size: clamp(11px, 3.4vw, 15px); } }

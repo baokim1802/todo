@@ -11,6 +11,7 @@ what you add or tick in one of them is in the other one too.
 - **Inbox:** for things without a day
 - **Scrolling to now:** Week and Month open at the block or event of now, and Year at this month. In Month on a phone nothing moves, so that you still see the month
 - **Stats:** how much of what you planned is done, for a week, a month, a year or all years, with your days in a row, your best weekday, your categories, what repeats, and the time of your Pomodoros (below)
+- **Challenges:** something for every day of a fixed number of days, like 31 days of yoga, with a stamp for each day and the video of the day (below)
 - **One to-do:** press the box to tick it, and it becomes the snack of your theme. Press the words to change them, or to add a day, a time, a category, a note, or how often it repeats
 - **Moving:** drag a to-do up, down, or to another day. On a phone hold it for a moment first
 - **Events:** a birthday or an anniversary for the whole day, or the dentist at a time. They have no box to tick (below)
@@ -33,6 +34,19 @@ It has no reminders: an iPhone gets notifications only from a server, and this a
 - **Categories** is there when your to-dos are in more than one
 - On a large screen all of it is in view. A list that is too long scrolls in its own card
 - **Every day of the year** is in **Year**: one square for each day, with a stronger color the more to-dos you ticked. Point at a square, or press it on a phone, to see the day, what is done and the focus time
+
+## Challenges
+
+- **New challenge** is in **Challenges**. It has a name, a start, a number of days (at most 366), and if you like a time, a link, a category and a note. Web addresses in the note can be pressed
+- **Each day** it is one of the to-dos of the day, in Today, Week, Month and the diary, with its number, like **Day 5**. Tick it there or in Challenges. Drag it into a time block if you want. It cannot go to another day
+- **The link** has a button beside the to-do. With a playlist of YouTube the button opens the video of this day: paste the link of the playlist, and no key is needed
+- **Day 1 is video** says where the playlist begins. It is 2 at first, because the first video is often an introduction. **Check day 1** opens that video. A link copied from a later video of the playlist fills in its number
+- A day after the last video of the playlist opens the first video. This way of opening a playlist works today, but YouTube does not describe it anywhere, so it can change
+- **The card** has a stamp for each day: a snack when it is done, and a gray circle when you missed it. Press an earlier day to tick it later. Below the name are the days done, the days in a row now, the best row, and the days to go
+- **Finished** has the challenges that are over. Press one to see its card
+- **Changing the start** gives the days other numbers. The ticks stay on their dates
+- **Deleting** removes the challenge with all of its days
+- In Stats it counts like every other to-do that repeats
 
 ## Events
 
@@ -180,7 +194,7 @@ The answer is like `{"added": 2, "day": "2026-12-31", "message": "2 to-dos added
 | `npm start` | Build the site and open it at http://localhost:4346 |
 | `npm run app` | Put the app in the app menu of this Linux computer, or update it there |
 | `npm run dev` | The whole app with a local test database in Docker. Nothing reaches your real to-dos |
-| `npm test` | Tests of the days, the events, the blocks, the weekly schedule and the events as lines of text, the statistics, the database (needs Docker) and the shared files |
+| `npm test` | Tests of the days, the events, the blocks, the challenges, the weekly schedule and the events as lines of text, the statistics, the database (needs Docker) and the shared files |
 | `npm run share` | Copy the files that this app and the diary share, in both directions |
 | `npm run build` | Build the site into `dist/` |
 
@@ -200,7 +214,9 @@ app/
   todo-views.js       the screens as HTML; todo.css is their design
   todo-data.js        the to-dos on this device, the changes, and keeping in step with the database
   todo-list.js        which to-dos, events and blocks are on which day
-  todo-stats.js       the numbers of the statistics
+  todo-stats.js       the numbers of the statistics and of the challenges
+  todo-challenges.js  the Challenges screen as HTML
+  todo-links.js       reads the link of a challenge, and finds the video of a day in a playlist
   todo-rules.js       names and limits
   todo-icons.js       the icons of the categories, and what popular names get
   app.js, app.css     only for this app: the sign-in, the top bar and Settings

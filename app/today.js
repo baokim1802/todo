@@ -7,7 +7,7 @@ import { MIDNIGHT, isAllDay, isBlock, isEvent, isSameRepeat, toMinutes, toTime }
 import { GOAL, MAX_LETTERS, VIEW } from './todo-rules.js';
 import { timesInARow } from './todo-stats.js';
 import { categoryField, checkbox, chosenCategory, chosenRepeat, chosenTimes, clean, doing, draw, itemOf, noteField, repeatField, sayFirstDay, timeFields } from './todo-ui.js';
-import { addForm, badge, eventSign, goalsNote, hours, icon, keyOf, leftNotice, lengthTape, planLines, quick, row, showLength, showTime, snacks, step, tickBox, tint } from './todo-views.js';
+import { addForm, badge, dayLink, dayTag, eventSign, goalsNote, hours, icon, keyOf, leftNotice, lengthTape, planLines, quick, row, showLength, showTime, snacks, step, tickBox, tint } from './todo-views.js';
 
 const { PHASE } = timer;
 const USUAL_LENGTH = 60; // of a new block
@@ -55,7 +55,7 @@ function blockCard(block, at, items, { isNow, cls }) {
     ${hasLength(block) ? `<ul class="todos">${inside.map((item) => row(item, at)).join('')}</ul>${!isNow && !isDone && !isOver ? addForm(day, `Add to ${esc(task.text)}`, task.id) : ''}` : ''}</li>`;
 }
 /** A to-do that has a time. */
-const timedCard = (item, at, cls) => `<li class="slot ${tint(item.category)} ${item.isDone ? 'done' : ''} ${cls}" data-id="${item.task.id}" data-day="${item.day}" style="--length: 0">${tickBox(item, at)}<button class="name" data-todo-do="edit">${esc(item.task.text)}</button><small class="hours">${showTime(startOf(item))}${item.task.note ? icon('note', 'mark') : ''}</small></li>`;
+const timedCard = (item, at, cls) => `<li class="slot ${tint(item.category)} ${item.isDone ? 'done' : ''} ${cls}" data-id="${item.task.id}" data-day="${item.day}" style="--length: 0">${tickBox(item, at)}<button class="name" data-todo-do="edit">${esc(item.task.text)}${dayTag(item)}</button><small class="hours">${showTime(startOf(item))}${item.task.note ? icon('note', 'mark') : ''}${dayLink(item)}</small></li>`;
 const startOf = (item) => item.start ?? toMinutes(item.task.time);
 /** An event that has a time. */
 const eventCard = (event) => `<li class="slot event ${tint(event.category)}" data-id="${event.task.id}" data-day="${event.day}" style="--length: 0">${eventSign(event)}<button class="name" data-todo-do="edit-event">${esc(event.task.text)}</button><small class="hours">${hours(event)}${event.task.note ? icon('note', 'mark') : ''}</small></li>`;

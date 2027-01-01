@@ -96,6 +96,18 @@ alter table public.todo_tasks drop constraint if exists todo_tasks_goal;
 alter table public.todo_tasks add  constraint todo_tasks_goal check ((goal is null) = (goal_from is null) and (goal is null or (repeat is null and minutes is null and not is_event
   and ((goal = 'week' and extract(isodow from goal_from) = 1) or (goal = 'month' and extract(day from goal_from) = 1)))));
 
+-- A challenge, like 31 days of yoga, is a to-do that comes every day from "day" to "until". It can have a link.
+-- When the link is a playlist, each day has its own video, and first_video is the number of the video for the first day.
+alter table public.todo_tasks add column if not exists is_challenge boolean not null default false;
+alter table public.todo_tasks add column if not exists link         text    not null default '';
+alter table public.todo_tasks add column if not exists first_video  int     not null default 1;
+alter table public.todo_tasks drop constraint if exists todo_tasks_link;
+alter table public.todo_tasks add  constraint todo_tasks_link check (link = '' or (is_challenge and link ~ '^https?://' and char_length(link) <= 2000));
+alter table public.todo_tasks drop constraint if exists todo_tasks_first_video;
+alter table public.todo_tasks add  constraint todo_tasks_first_video check (first_video between 1 and 5000);
+alter table public.todo_tasks drop constraint if exists todo_tasks_challenge;
+alter table public.todo_tasks add  constraint todo_tasks_challenge check (not is_challenge or (coalesce(repeat = 'day', false) and every is null and until is not null and until between day and day + 365 and minutes is null and not is_event));
+
 -- What happened to a repeating to-do on one of its days.
 create table if not exists public.todo_marks (
   user_id    uuid not null default auth.uid() references auth.users on delete cascade,

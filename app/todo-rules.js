@@ -27,10 +27,13 @@ export const colorOf = (category) => OLD_COLOR[category.color] ?? category.color
 /** True for Birthday and Anniversary, the categories that everybody has. They cannot be changed or deleted. */
 export const isFixed = (category) => Boolean(category.fixed);
 
-export const MAX_LETTERS = { TEXT: 300, NOTE: 2000, CATEGORY: 30 };
+/** A challenge is a to-do for every day of a fixed number of days. With a playlist each day has its own video. Usually the first video is an introduction, so day 1 has the second one. */
+export const CHALLENGE = { USUAL_DAYS: 30, MAX_DAYS: 366, USUAL_VIDEO: 2, MAX_VIDEO: 5000 };
+
+export const MAX_LETTERS = { TEXT: 300, NOTE: 2000, CATEGORY: 30, LINK: 500 };
 
 /** The screens and parts of screens. An element with data-todo="week" shows the week. */
-export const VIEW = { TODAY: 'today', WEEK: 'week', MONTH: 'month', YEAR: 'year', YEAR_DAY: 'year-day', INBOX: 'inbox', STATS: 'stats', THREE: 'three', LEFT: 'left' };
+export const VIEW = { TODAY: 'today', WEEK: 'week', MONTH: 'month', YEAR: 'year', YEAR_DAY: 'year-day', INBOX: 'inbox', STATS: 'stats', CHALLENGES: 'challenges', CHALLENGE: 'challenge', THREE: 'three', LEFT: 'left' };
 
 /** What the filter shows besides one category. */
 export const FILTER = { ALL: '', NONE: 'none' };

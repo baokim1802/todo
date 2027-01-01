@@ -4,9 +4,10 @@ import { test } from 'node:test';
 import { addDays } from '../app/dates.js';
 import { GOAL, PERIOD, REPEAT, STATE, colorOf } from '../app/todo-rules.js';
 import { blockAt, breakAfter } from '../app/plan.js';
-import { comesOn, createList, firstDayOf, goalStart, isSameRepeat, toMinutes, toTime } from '../app/todo-list.js';
+import { linkOn, playlistOf, readLink } from '../app/todo-links.js';
+import { comesOn, createList, firstDayOf, goalStart, isSameRepeat, lengthOf, toMinutes, toTime } from '../app/todo-list.js';
 import { ICON, ICON_PATH, iconOf, ownColor } from '../app/todo-icons.js';
-import { daysInARow, partsOf, periodBefore, statsOf, stepPeriod, timesInARow } from '../app/todo-stats.js';
+import { challengeNumbers, daysInARow, partsOf, periodBefore, statsOf, stepPeriod, timesInARow } from '../app/todo-stats.js';
 
 const MONDAY = '2026-12-28';
 const TODAY = '2026-12-30';
@@ -278,4 +279,47 @@ test('a goal without a day counts on the day you did it', () => {
   const list = listOf([task({ day: null, goal: GOAL.MONTH, goal_from: '2026-12-01', done_on: TODAY })]);
   assert.equal(statsOf(list, PERIOD.WEEK, TODAY, TODAY).done, 1);
   assert.equal(daysInARow(list, TODAY), 1);
+});
+
+const challenge = (values) => task({ text: 'Yoga', repeat: REPEAT.DAY, is_challenge: true, day: '2026-12-28', until: '2027-01-27', link: '', first_video: 1, ...values });
+test('a challenge has a number for each day, also over the new year', () => {
+  const yoga = challenge();
+  const list = listOf([yoga, task({ repeat: REPEAT.DAY })]);
+  assert.equal(lengthOf(yoga), 31);
+  assert.deepEqual(['2026-12-28', '2027-01-01', '2027-01-27'].map((day) => list.find(yoga.id, day).number), [1, 5, 31]);
+  assert.deepEqual(['2026-12-27', '2027-01-28'].map((day) => list.find(yoga.id, day)), [null, null]);
+  const [{ days }, ...others] = list.challenges();
+  assert.equal(others.length, 0, 'a to-do that repeats is not a challenge');
+  assert.deepEqual([days.length, days[0].number, days.at(-1).number, days.at(-1).day], [31, 1, 31, '2027-01-27']);
+});
+test('a challenge of one day, and one that was deleted', () => {
+  const list = listOf([challenge({ until: '2026-12-28' }), challenge({ is_deleted: true })]);
+  assert.deepEqual(list.challenges().map(({ days }) => days.length), [1]);
+});
+test('the numbers of a challenge: today does not break the row before it is over, and a missed day does', () => {
+  const yoga = challenge({ until: '2027-01-03' }); // 7 days
+  const numbers = (today, ...done) => challengeNumbers(listOf([yoga], done.map((day) => mark(yoga, day, STATE.DONE))).challenges()[0], today);
+  const [D1, D2, D3, D4, D7] = ['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-03'];
+  assert.deepEqual(numbers('2026-12-20'), { done: 0, inARow: 0, best: 0, left: 7 }, 'before it starts');
+  assert.deepEqual(numbers(D3, D1, D2), { done: 2, inARow: 2, best: 2, left: 5 });
+  assert.deepEqual(numbers(D3, D1, D2, D3), { done: 3, inARow: 3, best: 3, left: 4 });
+  assert.deepEqual(numbers(D4, D1, D2), { done: 2, inARow: 0, best: 2, left: 4 }, 'day 3 was missed');
+  assert.deepEqual(numbers('2027-02-01', D1, D2, D7), { done: 3, inARow: 1, best: 2, left: 0 }, 'when it is over');
+});
+test('a link can be typed without https, and only a web address is one', () => {
+  assert.equal(readLink(' youtu.be/abc '), 'https://youtu.be/abc');
+  assert.equal(readLink('http://example.com/a?b=1'), 'http://example.com/a?b=1');
+  for (const wrong of ['', 'yoga', 'day one', 'javascript:alert(1)', 'data:text/html,x', 'file:///etc/passwd']) assert.equal(readLink(wrong), null, wrong);
+});
+test('with a playlist each day has its own video, and another link is the same every day', () => {
+  const PLAYLIST = 'https://www.youtube.com/playlist?list=PLabc_-123&si=x';
+  const dayOf = (link, first_video, number) => linkOn({ link, first_video }, number);
+  assert.equal(dayOf(PLAYLIST, 1, 5), 'https://www.youtube.com/playlist?list=PLabc_-123&playnext=1&index=5');
+  assert.equal(dayOf(PLAYLIST, 2, 1), 'https://www.youtube.com/playlist?list=PLabc_-123&playnext=1&index=2', 'the first video is an introduction');
+  assert.deepEqual(playlistOf('https://m.youtube.com/watch?v=abc&list=PLabc&index=3'), { id: 'PLabc', index: 3 });
+  assert.deepEqual(playlistOf('https://youtu.be/abc?list=PLabc'), { id: 'PLabc', index: null });
+  for (const other of ['https://www.youtube.com/watch?v=abc', 'https://www.youtube.com/watch?v=abc&list=RDabc', 'https://example.com/?list=PLabc']) {
+    assert.equal(playlistOf(other), null);
+    assert.equal(dayOf(other, 2, 5), other);
+  }
 });

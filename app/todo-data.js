@@ -318,6 +318,9 @@ export function remove({ task, day }, andLater) {
   return andLater ? change(TABLE.TASKS, task, { until: addDays(day, -1) }) : mark(task, day, STATE.SKIPPED);
 }
 
+/** Deletes a challenge with all of its days. */
+export const removeChallenge = (task) => change(TABLE.TASKS, task, { ...GONE, link: '' });
+
 // ---------- categories ----------
 
 /** Your colors: those you picked on this device, the newest first, and those of all categories. Without the ones you removed. */

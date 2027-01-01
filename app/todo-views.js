@@ -3,7 +3,8 @@ import { SHORT_DAY, addDays, daysInMonth, monthKey, monthName, monthOf, showDay,
 import { empty, esc, plural } from './parts.js';
 import * as data from './todo-data.js';
 import { ICON, ICON_PATH, iconOf } from './todo-icons.js';
-import { everyOf, goalStart, isAllDay, isBlock, isEvent, toMinutes } from './todo-list.js';
+import { isYoutube, linkOn } from './todo-links.js';
+import { everyOf, goalStart, isAllDay, isBlock, isChallenge, isEvent, toMinutes } from './todo-list.js';
 import { FILTER, GOAL, MAX_LETTERS, PERIOD, REPEAT } from './todo-rules.js';
 import { daysInARow, periodBefore, statsOf } from './todo-stats.js';
 
@@ -22,6 +23,8 @@ const SIGN = {
   pencil: 'M3 13l.8-3.200L10.500 3l2.500 2.500-6.800 6.700z',
   cross: 'M4 4l8 8M12 4l-8 8',
   note: 'M3 2.500h10v11h-10zM5.500 6h5M5.500 9h3.500',
+  play: 'M5 3.500v9l7.500-4.500z',
+  open: 'M9 2.500h4.500V7M13.500 2.500 7.500 8.500M11.500 9.500v4h-9v-9h4',
 };
 const picture = (path, cls) => `<svg class="${cls}" viewBox="0 0 16 16" aria-hidden="true"><path d="${path}"/></svg>`;
 export const icon = (name, cls = '') => picture(SIGN[name], cls);
@@ -79,11 +82,16 @@ export function lengthTape({ start, end }) {
   return `<span class="length" role="img" aria-label="${showLength(end - start)}">${shortLength(end - start)}</span>`;
 }
 
-/** The box that ticks a to-do or a block. `at.popped` has those that were ticked just now. */
-export const tickBox = (item, at) => `<label class="box ${tint(item.category)}" title="${item.category ? esc(item.category.name) : ''}"><input type="checkbox" data-todo-tick data-key="tick:${keyOf(item)}" aria-label="${esc(item.task.text)}" ${item.isDone ? 'checked' : ''}><span class="tick ${at.popped.has(keyOf(item)) ? `pop" data-since="${at.popped.get(keyOf(item))}` : ''}"></span></label>`;
+/** The box that ticks a to-do or a block. `at.popped` has those that were ticked just now, and `label` is what a screen reader says. */
+export const tickBox = (item, at, label = item.task.text) => `<label class="box ${tint(item.category)}" title="${label === item.task.text ? esc(item.category?.name) : ''}"><input type="checkbox" data-todo-tick data-key="tick:${keyOf(item)}" aria-label="${esc(label)}" ${item.isDone ? 'checked' : ''}><span class="tick ${at.popped.has(keyOf(item)) ? `pop" data-since="${at.popped.get(keyOf(item))}` : ''}"></span></label>`;
 
-/** The small signs of something that repeats or has a note. */
-const marksOf = (task) => `${task.repeat ? icon('again', 'mark') : ''}${task.note ? icon('note', 'mark') : ''}`;
+/** The number of a day of a challenge, like "Day 5". Empty for all other to-dos. */
+export const dayTag = ({ task, number, category }) => (isChallenge(task) ? ` <small class="tag day-tag ${tint(category)}">Day ${number}</small>` : '');
+/** The button that opens the video or the page for a day of a challenge. */
+export const dayLink = ({ task, number }) => (isChallenge(task) && task.link ? `<a class="day-link" href="${esc(linkOn(task, number))}" target="_blank" rel="noopener noreferrer" draggable="false" aria-label="Open day ${number}" title="Open day ${number}">${icon(isYoutube(task.link) ? 'play' : 'open')}</a>` : '');
+
+/** The small signs of something that repeats or has a note. A challenge has the number of its day instead. */
+const marksOf = (task) => `${task.repeat && !isChallenge(task) ? icon('again', 'mark') : ''}${task.note ? icon('note', 'mark') : ''}`;
 
 /** One to-do: the box to tick, and its words, which open it. `after` is HTML for the end of the line. */
 export function row(item, at, { withDay = false, withCategory = false, after = '', cls = '' } = {}) {
@@ -92,8 +100,8 @@ export function row(item, at, { withDay = false, withCategory = false, after = '
   const marks = marksOf(task);
   return `<li class="${isDone ? 'done' : ''} ${about ? 'timed' : ''} ${cls}" data-id="${task.id}" data-day="${day ?? ''}">
     ${tickBox(item, at)}
-    <button class="what" data-todo-do="edit" data-key="edit:${keyOf(item)}">${esc(task.text)}${withCategory && category ? `<small class="tag ${tint(category)}">${esc(category.name)}</small>` : ''}</button>
-    ${about || marks ? `<small class="when">${about}${marks}</small>` : ''}${after}</li>`;
+    <button class="what" data-todo-do="edit" data-key="edit:${keyOf(item)}">${esc(task.text)}${dayTag(item)}${withCategory && category ? `<small class="tag ${tint(category)}">${esc(category.name)}</small>` : ''}</button>
+    ${about || marks ? `<small class="when">${about}${marks}</small>` : ''}${dayLink(item)}${after}</li>`;
 }
 const rows = (items, at, options) => `<ul class="todos">${items.map((item) => row(item, at, options)).join('')}</ul>`;
 
@@ -236,7 +244,7 @@ export function month(at) {
     const items = shown(data.todos().on(day), at);
     const [events, blocks] = [eventsOn(day, at), blocksOn(day, at)];
     const isDone = items.filter((item) => item.isDone).length;
-    const lines = at.isPhone ? `${snacks(items, FEW_SNACKS)}${planMarks(plannedOn(day, at))}` : `${items.length ? `<small>${isDone}/${items.length}</small>` : ''}<span class="entries">${[...events.map((event) => entry(event, `${smallSign(event)}${withTime(event)}`, 'event')), ...items.map((item) => entry(item, esc(item.task.text))), ...blocks.map((block) => entry(block, withTime(block), 'block'))].slice(0, MAX_LINES).join('')}</span>`;
+    const lines = at.isPhone ? `${snacks(items, FEW_SNACKS)}${planMarks(plannedOn(day, at))}` : `${items.length ? `<small>${isDone}/${items.length}</small>` : ''}<span class="entries">${[...events.map((event) => entry(event, `${smallSign(event)}${withTime(event)}`, 'event')), ...items.map((item) => entry(item, `${isChallenge(item.task) ? `Day ${item.number} · ` : ''}${esc(item.task.text)}`)), ...blocks.map((block) => entry(block, withTime(block), 'block'))].slice(0, MAX_LINES).join('')}</span>`;
     return `<button class="cell ${day === today() ? 'today' : ''}" data-todo-do="pick" data-day="${day}" data-drop="${day}" ${day === at.day ? 'aria-current="date"' : ''} aria-label="${showDay(day)}, ${plural(items.length, 'to-do')}${blocks.length ? `, ${plural(blocks.length, 'time block')}` : ''}${events.map((event) => `, ${fullName(event)}`).join('')}"><b>${Number(day.slice(8))}</b>${lines}</button>`;
   };
   const days = Array.from({ length: daysInMonth(year, number) }, (_, i) => `${key}-${String(i + 1).padStart(2, '0')}`);

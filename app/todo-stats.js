@@ -119,3 +119,14 @@ export function timesInARow(list, task, today) {
   }
   return row;
 }
+
+/** The numbers of a challenge: { done, inARow, best, left }. `best` is the longest row, and `left` is how many days are still to come, with today until it is done. */
+export function challengeNumbers({ days }, today) {
+  let [row, best, inARow] = [0, 0, 0];
+  for (const { day, isDone } of days) {
+    row = isDone ? row + 1 : 0;
+    best = Math.max(best, row);
+    if (day < today || (day === today && isDone)) inARow = row; // today does not break the row before it is over
+  }
+  return { done: count(days).done, inARow, best, left: days.filter(({ day, isDone }) => day >= today && !isDone).length };
+}

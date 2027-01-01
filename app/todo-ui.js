@@ -3,11 +3,13 @@
 import { kept } from './boxes.js';
 import { addDays, addMonths, isDay, monthKey, showDay, today, weekOf, weekdayOf, yearOf } from './dates.js';
 import { ask, closeSheet, esc, field, openSheet, plural, toast } from './parts.js';
+import { views as challengeViews } from './todo-challenges.js';
 import * as data from './todo-data.js';
-import { MIDNIGHT, everyOf, firstDayOf, goalStart, isAllDay, isSameRepeat, toMinutes, toTime, weekdaysOf, yearlyFrom } from './todo-list.js';
+import { linkOn, playlistOf, readLink } from './todo-links.js';
+import { MIDNIGHT, everyOf, firstDayOf, goalStart, isAllDay, isChallenge, isSameRepeat, lengthOf, toMinutes, toTime, weekdaysOf, yearlyFrom } from './todo-list.js';
 import { stepPeriod } from './todo-stats.js';
 import { ICON, iconOf, ownColor } from './todo-icons.js';
-import { FILTER, GOAL, MAX_EVERY, MAX_LETTERS, NO_GOAL, PERIOD, REPEAT, REPEAT_LABEL, UNITS, YEARS, colorOf, isFixed } from './todo-rules.js';
+import { CHALLENGE, FILTER, GOAL, MAX_EVERY, MAX_LETTERS, NO_GOAL, PERIOD, REPEAT, REPEAT_LABEL, UNITS, VIEW, YEARS, colorOf, isFixed } from './todo-rules.js';
 import * as ownViews from './todo-views.js';
 
 const SYNC_MS = 60_000; // looks for changes of other devices while the app is on the screen
@@ -16,7 +18,7 @@ const PHONE = matchMedia('(max-width: 800px)');
 
 const keptHidden = kept('todo:hide-blocks');
 
-const views = { ...ownViews };
+const views = { ...ownViews, ...challengeViews };
 
 const at = {
   chosen: null, // the day you chose, or null for today, so the app goes on to the next day by itself
@@ -234,6 +236,36 @@ function eventSheet(event, day) {
   showYears(document.querySelector('.edit-todo'));
 }
 
+const challengeOf = (id) => data.todos().challenges().find(({ task }) => task.id === id);
+/** `challenge` is undefined for a new one. */
+function challengeSheet(challenge) {
+  const { text = '', note = '', time, link = '', first_video = CHALLENGE.USUAL_VIDEO, day = today() } = challenge?.task ?? {};
+  const number = (most) => `min="1" max="${most}" inputmode="numeric"`;
+  openSheet(challenge ? 'Edit challenge' : 'New challenge', `<form class="edit-todo" data-todo-form="save-challenge" data-challenge="${challenge?.task.id ?? ''}">
+    ${field('Name', 'text', { value: text, required: true, attrs: `maxlength="${MAX_LETTERS.TEXT}" placeholder="31 days of yoga" autocomplete="off"` })}
+    <div class="pair trio">${field('Start', 'day', { type: 'date', value: day, required: true })}${field('Days', 'days', { type: 'number', value: challenge ? lengthOf(challenge.task) : CHALLENGE.USUAL_DAYS, required: true, attrs: number(CHALLENGE.MAX_DAYS) })}${field('Time', 'time', { type: 'time', value: time ?? '' })}</div>
+    ${field('Link', 'link', { value: link, attrs: `maxlength="${MAX_LETTERS.LINK}" inputmode="url" placeholder="youtube.com/playlist?list=…" autocomplete="off"` })}
+    <fieldset class="pair first-video">${field('Day 1 is video', 'video', { type: 'number', value: first_video, required: true, attrs: number(CHALLENGE.MAX_VIDEO) })}<a class="link" target="_blank" rel="noopener noreferrer">Check day 1</a></fieldset>
+    ${categoryField(challenge?.category)}
+    ${noteField(note)}
+    <footer>${challenge ? '<button type="button" class="btn" data-todo-do="delete-challenge">Delete</button>' : ''}<button class="btn primary">Save</button></footer></form>`);
+  showFirstVideo(document.querySelector('[data-todo-form=save-challenge]'));
+}
+/** Shows the number of the first video when the link in the form is a playlist, and lets you look at that video. */
+function showFirstVideo(form) {
+  const { link, video } = form.elements;
+  const address = readLink(link.value);
+  const part = form.querySelector('.first-video');
+  part.disabled = !address || !playlistOf(address);
+  if (!part.disabled) part.querySelector('a').href = linkOn({ link: address, first_video: Number(video.value) || CHALLENGE.USUAL_VIDEO }, 1);
+}
+/** A link that was copied from a later video of a playlist says which one day 1 is. The first video does not count, because it is often an introduction. */
+function takeIndex(form) {
+  const address = readLink(form.elements.link.value);
+  const index = address && playlistOf(address)?.index;
+  if (index > 1) form.elements.video.value = index;
+}
+
 const deleteSheet = (item) => openSheet('Delete', `<p>“${esc(item.task.text)}” repeats. What do you want to delete?</p><footer data-id="${item.task.id}" data-day="${item.day}">
   <button class="btn" data-todo-do="delete-one">Only this day</button><button class="btn primary" data-todo-do="delete-later">This day and all later ones</button></footer>`);
 
@@ -296,7 +328,19 @@ function categorySheet(category) {
 // ---------- what buttons do ----------
 
 const actions = {
-  edit: (el) => { const item = itemOf(el); if (item) editSheet(item); },
+  edit(el) {
+    const item = itemOf(el);
+    if (item) (isChallenge(item.task) ? challengeSheet(challengeOf(item.task.id)) : editSheet(item));
+  },
+  'edit-challenge': ({ dataset }) => challengeSheet(challengeOf(dataset.challenge)),
+  'open-challenge'({ dataset }) { openSheet('Finished', `<div data-todo="${VIEW.CHALLENGE}" data-challenge="${dataset.challenge}"></div>`); draw(); },
+  async 'delete-challenge'(el) {
+    const challenge = challengeOf(el.closest('form').dataset.challenge);
+    if (!challenge) throw new Error('This challenge was deleted on another device.');
+    if (!await ask(`Delete the challenge “${challenge.task.text}” with all of its days?`, 'Delete', 'Keep it')) return;
+    closeSheet();
+    await doing(data.removeChallenge(challenge.task));
+  },
   'new-event': ({ dataset }) => eventSheet(null, dataset.day),
   'edit-event': (el) => { const event = itemOf(el); if (event) eventSheet(event, event.day); },
   toggle(el) { const item = itemOf(el); closeSheet(); return tick(item, !item.isDone); },
@@ -383,6 +427,21 @@ const forms = {
     if (year && event.task.repeat) return doing(data.saveAll(event.task, row));
     await doing(isOnlyOne ? data.saveOnly(event, row) : data.save(event, row, true));
   },
+  async 'save-challenge'(values, form) {
+    const { challenge: id } = form.dataset;
+    const challenge = challengeOf(id);
+    if (id && !challenge) throw new Error('This challenge was deleted on another device.');
+    const [text, day, days, typed] = [clean(values.get('text')), values.get('day'), Number(values.get('days')), values.get('link').trim()];
+    if (!text) throw new Error('Write a name first.');
+    const link = typed ? readLink(typed) : '';
+    if (link === null) throw new Error('The link has to look like youtube.com/playlist?list=…');
+    const row = {
+      text, note: clean(values.get('note')), time: values.get('time') || null, link, first_video: Number(values.get('video') ?? CHALLENGE.USUAL_VIDEO),
+      day, until: addDays(day, days - 1), repeat: REPEAT.DAY, every: null, weekdays: null, is_challenge: true, category_id: await chosenCategory(values, form),
+    };
+    closeSheet();
+    await doing(challenge ? data.saveAll(challenge.task, row) : data.addTask(row));
+  },
   async 'save-category'(values, form) {
     const name = clean(values.get('name'));
     if (!name) throw new Error('Write a name first.');
@@ -402,7 +461,7 @@ let isAfterDrag = false; // the click that follows a drag must not open the to-d
 
 function startDrag(e) {
   const row = e.target.closest('.todos > li[data-id]');
-  if (!row || e.button !== 0 || !e.isPrimary || e.target.closest('.box') || row.closest('dialog')) return;
+  if (!row || e.button !== 0 || !e.isPrimary || e.target.closest('.box, .day-link') || row.closest('dialog')) return;
   drag = { row, source: row.closest('[data-drop]'), x: e.clientX, y: e.clientY, isTouch: e.pointerType !== 'mouse', isMoving: false };
   if (drag.isTouch) drag.timer = setTimeout(lift, HOLD_MS);
 }
@@ -464,6 +523,7 @@ async function endDrag(isKept) {
   if (!isKept || !target || !item) return draw();
   if (target.dataset.goal) return dropOnGoals(item, source, target.dataset, above, below);
   if (!isInList && day === item.day) return draw();
+  if (isChallenge(item.task) && day !== item.day) { draw(); return toast('A challenge stays on its days.'); }
   const block = target.dataset.block === undefined ? undefined : target.dataset.block || null;
   await doing(isInList ? data.place(item, day, above, below, block) : data.moveTo(item, day, block));
 }
@@ -510,6 +570,8 @@ function listen() {
   document.addEventListener('input', ({ target }) => {
     if (target.dataset.todoPick) showPicked[target.dataset.todoPick](target);
     if (target.form?.elements.year) showYears(target.form);
+    if (target.name === 'link') takeIndex(target.form);
+    if (target.form?.elements.link) showFirstVideo(target.form);
   });
   document.addEventListener('pointerdown', startDrag);
   document.addEventListener('pointermove', (e) => { if (drag) moveDrag(e); });
