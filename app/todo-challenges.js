@@ -28,11 +28,12 @@ function stamp(item, at, now) {
 }
 
 /** The animal beside the stamps, and what it says: { mood, words, about }. */
-function buddyOf({ task, days }, numbers, now) {
+function buddyOf({ days }, numbers, now) {
   const item = days.find(({ day }) => day === now);
+  const next = days.find(({ day }) => day > now);
   const all = days.length;
   if (numbers.done === all) return { mood: 'party', words: 'You did it!', about: plural(all, 'day') };
-  if (now < task.day) return { mood: 'asleep', words: task.day === addDays(now, 1) ? 'Tomorrow' : shortDay(task.day), about: 'Day 1' };
+  if (!item && next) return { mood: 'asleep', words: next.day === addDays(now, 1) ? 'Tomorrow' : shortDay(next.day), about: `Day ${next.number}` };
   if (!item) return { mood: 'awake', words: `${numbers.done} of ${all}`, about: 'days done' };
   return item.isDone ? { mood: 'party', words: 'Yay, done!', about: `Day ${item.number} of ${all}` } : { mood: 'awake', words: `Day ${item.number}`, about: `of ${all}` };
 }

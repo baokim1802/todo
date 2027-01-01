@@ -17,13 +17,23 @@ const changesOf = (tasks, text) => { const { added, changed, removed } = compare
 const NOTHING = [[], [], []];
 
 test('a line is an event that comes once, and with yearly it comes every year', () => {
-  const birthday = { text: 'Birthday of Anna', day: '2027-05-12', ...NO_TIME, repeat: null, every: null, weekdays: null, category_id: 'f', is_event: true, no_year: false };
+  const birthday = { text: 'Birthday of Anna', day: '2027-05-12', ...NO_TIME, repeat: null, every: null, weekdays: null, dates: null, category_id: 'f', is_event: true, no_year: false };
   assert.deepEqual(add('May 12 Birthday of Anna #family'), birthday);
   assert.deepEqual(add('yearly May 12 Birthday of Anna #family'), { ...birthday, repeat: REPEAT.YEAR, no_year: true });
 });
 test('how often it comes can be written in several ways', () => {
   const lines = { 'monthly Jan 5': [REPEAT.MONTH, null, null, '2027-01-05'], 'Every month: Jan 5': [REPEAT.MONTH, null, null, '2027-01-05'], 'every 2 months Jan 14': [REPEAT.MONTH, 2, null, '2027-01-14'], 'every 4 months 14 Jan 2027': [REPEAT.MONTH, 4, null, '2027-01-14'], 'every 1 year Jan 5': [REPEAT.YEAR, null, null, '2027-01-05'], 'every 2 years Jan 5': [REPEAT.YEAR, 2, null, '2027-01-05'], 'daily Jan 5': [REPEAT.DAY, null, null, '2027-01-05'], 'every 10 days Jan 5': [REPEAT.DAY, 10, null, '2027-01-05'], 'weekly Jan 5': [REPEAT.WEEK, null, [2], '2027-01-05'], 'every 2 weeks on tue, fri Jan 5': [REPEAT.WEEK, 2, [2, 5], '2027-01-05'], 'weekly mon-fri Jan 5': [REPEAT.WEEKDAY, null, null, '2027-01-05'], 'every 2 weeks mon-fri Jan 5': [REPEAT.WEEK, 2, [1, 2, 3, 4, 5], '2027-01-05'], 'once Jan 5': [null, null, null, '2027-01-05'] };
   for (const [line, pattern] of Object.entries(lines)) assert.deepEqual(patternOf(`${line} Tea`), pattern, line);
+});
+test('every month on more than one date', () => {
+  const lines = { 'monthly Jan 5': [5], 'monthly on 1,15 Jan 1': [1, 15], 'Every 2 months on 15th, 1st: Jan 1 2027': [1, 15], 'monthly on 1 15 1/1/2027': [1, 15], 'monthly on 31 Feb 28 2027': [31], 'monthly on 5 Jan 5': [5] };
+  for (const [line, dates] of Object.entries(lines)) { const values = add(`${line} Rent`); assert.deepEqual([values.repeat, values.dates, values.text], [REPEAT.MONTH, dates, 'Rent'], line); }
+  const rent = task('Rent', '2027-01-01', { repeat: REPEAT.MONTH, dates: [15, 1] });
+  const line = 'monthly on 1,15 Jan 1 2027 Rent';
+  assert.equal(toText([rent], []), line);
+  assert.deepEqual(changesOf([rent], line), NOTHING);
+  assert.deepEqual(changesOf([rent], 'monthly on 1,20 Jan 1 2027 Rent'), [[], [['Rent', '2027-01-01', 'Rent', REPEAT.MONTH]], []]);
+  assert.equal(toText([{ ...rent, dates: [1] }], []), 'monthly Jan 1 2027 Rent');
 });
 test('dates can be written in several ways', () => {
   const lines = ['may 12 Anna', 'May 12: Anna', 'May 12 - Anna', 'May 12th, Anna', '12 May Anna', '5/12 Anna'];
@@ -45,7 +55,7 @@ test('February 29 is the next one for a single event, and no year is left out wh
   assert.deepEqual(daysOf(['Feb 29 Leap', 'yearly Feb 29 Leap']), ['2028-02-29', '2024-02-29']);
 });
 test('a mistake names its line', () => {
-  const wrong = { 'Anna May 12': /Line 2: Write the date/, 'Mai 12 Anna': /“Mai” is not a month/, 'Feb 30 Anna': /does not exist/, '13/5 Anna': /does not exist/, 'Feb 29 2027 Anna': /does not exist/, 'May 12': /Write the date/, 'May 12 #Family': /name is missing/, 'May 12 3:00pm': /Write the date/, 'May 12 25:00 Tea': /not a time/, 'May 12 4pm-3pm Tea': /end has to be after/, 'every 0 months May 12 Tea': /between 1 and 99/, 'every 100 days May 12 Tea': /between 1 and 99/, 'monthly tue May 12 Tea': /Days of the week/ };
+  const wrong = { 'Anna May 12': /Line 2: Write the date/, 'Mai 12 Anna': /“Mai” is not a month/, 'Feb 30 Anna': /does not exist/, '13/5 Anna': /does not exist/, 'Feb 29 2027 Anna': /does not exist/, 'May 12': /Write the date/, 'May 12 #Family': /name is missing/, 'May 12 3:00pm': /Write the date/, 'May 12 25:00 Tea': /not a time/, 'May 12 4pm-3pm Tea': /end has to be after/, 'every 0 months May 12 Tea': /between 1 and 99/, 'every 100 days May 12 Tea': /between 1 and 99/, 'monthly tue May 12 Tea': /Days of the week/, 'weekly on 5 May 12 Tea': /Dates like/, 'monthly on 32 May 12 Tea': /between 1 and 31/ };
   for (const [line, message] of Object.entries(wrong)) assert.throws(() => compare(`May 1 Fine\n${line}`, [], [FAMILY]), message, line);
 });
 test('a repeat at another place of the line is a mistake, and not a part of the name', () => {

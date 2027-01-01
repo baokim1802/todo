@@ -11,11 +11,11 @@ what you add or tick in one of them is in the other one too.
 - **Inbox:** for things without a day
 - **Scrolling to now:** Week and Month open at the block or event of now, and Year at this month. In Month on a phone nothing moves, so that you still see the month
 - **Stats:** how much of what you planned is done, for a week, a month, a year or all years, with your days in a row, your best weekday, your categories, what repeats, and the time of your Pomodoros (below)
-- **Challenges:** something for every day of a fixed number of days, like 31 days of yoga, with a stamp for each day and the video of the day (below)
+- **Challenges:** something for a fixed number of days, like 31 days of yoga, every day or for example every 3 days, with a stamp for each day and the video of the day (below)
 - **One to-do:** press the box to tick it, and it becomes the snack of your theme. Press the words to change them, or to add a day, a time, a category, a note, or how often it repeats
 - **Moving:** drag a to-do up, down, or to another day. On a phone hold it for a moment first
 - **Events:** a birthday or an anniversary for the whole day, or the dentist at a time. They have no box to tick (below)
-- **Repeating:** every day, Monday to Friday, every week on the weekdays you choose (like Tuesday, Wednesday and Friday), every month or year. With **Every 2 months**, or another number of days, weeks, months or years up to 99, it counts from the day you opened. Other weekdays count from the day you opened. On the 31st, a shorter month uses its last day. Deleting asks if you mean only this day or also all later ones. A new day moves only this one
+- **Repeating:** every day, Monday to Friday, every week on the weekdays you choose (like Tuesday, Wednesday and Friday), every month on the dates you choose (like the 1st and the 15th), or every year. With **Every 2 months**, or another number of days, weeks, months or years up to 99, it counts from the day you opened. Other weekdays or dates count from the day you opened. On the 31st, a shorter month uses its last day. Deleting asks if you mean only this day or also all later ones. A new day moves only this one
 - **Left from before:** what you did not finish shows again, with a button that moves all of it to today. To-dos that repeat are not in it
 - **Categories:** **Birthday** and **Anniversary** are always there, on top of the list. In **Settings → Categories** they are paler and have a star: you cannot change or delete them. Make your own too, each with a name, any color and one of 20 icons, and show only one of them with the list at the top. In **Settings → Categories** press one of your own to change its name, color or icon, or to delete it. The form shows your colors, and a **+** for any other color. Press the chosen color again to change it, or **Remove colors** to take some out of the row; categories that have such a color keep it until you change them. Each device remembers the colors you picked there before, until you sign out. Popular names, like Birthday, Anniversary, Health, Family, Work or Study, get an icon and a color by themselves when you choose none
 - **Without internet** everything works too. The changes wait on the device and are sent later. When two devices change different things of one to-do, both are kept; when they change the same thing, the last one that is sent wins
@@ -37,7 +37,8 @@ It has no reminders: an iPhone gets notifications only from a server, and this a
 
 ## Challenges
 
-- **New challenge** is in **Challenges**. It has a name, a start, a number of days (at most 366), and if you like a time, a link, a category and a note. Web addresses in the note can be pressed
+- **New challenge** is in **Challenges**. It has a name, a start, a number of days (at most 366), how it repeats, and if you like a time, a link, a category and a note. Web addresses in the note can be pressed
+- **Repeat:** every day, Monday to Friday, every week on the weekdays you choose, or every month on the dates you choose. With **Every 2 days** it comes every other day. The number of days is how many times it comes, so 30 days that come every 2 days take 59 days. The last one can be at most about 10 years after the first one
 - **Each day** it is one of the to-dos of the day, in Today, Week, Month and the diary, with its number, like **Day 5**. Tick it there or in Challenges. In Today it is on top of the day, or at its time when it has one. Drag it into a time block if you want. It cannot go to another day
 - **The link** has a button beside the to-do. With a playlist of YouTube the button opens the video of this day: paste the link of the playlist, and no key is needed. The playlist has to be public or unlisted
 - **Day 1 is video** says where the playlist begins. It is 2 at first, because the first video is often an introduction. **Check day 1** opens that video. A link copied from a later video of the playlist fills in its number
@@ -45,7 +46,7 @@ It has no reminders: an iPhone gets notifications only from a server, and this a
 - When the app cannot read the playlist, the button asks YouTube for the video by its number. That works on a computer, but the YouTube app on an iPad or iPhone may open another video
 - **The card** has a stamp for each day: a snack when it is done, and a gray circle when you missed it. Press an earlier day to tick it later. Below the name are the days done, the days in a row now, the best row, and the days to go
 - **Finished** has the challenges that are over. Press one to see its card
-- **Changing the start** gives the days other numbers. The ticks stay on their dates
+- **Changing the start or the repeat** gives the days other numbers. The ticks stay on their dates. A tick on a date that is no longer a day of the challenge is not shown and does not count
 - **Deleting** removes the challenge with all of its days
 - In Stats it counts like every other to-do that repeats
 
@@ -119,7 +120,7 @@ every 4 months Feb 1 2027 Change the water filter
 yearly May 12 1990 Anna #Birthday
 ```
 
-- **How often:** without a word in front the event comes once. Start the line with `yearly`, `monthly`, `weekly` or `daily`, or with a number like `every 2 months` or `every 3 weeks`. Weekdays are possible too, like `every 2 weeks tue fri`
+- **How often:** without a word in front the event comes once. Start the line with `yearly`, `monthly`, `weekly` or `daily`, or with a number like `every 2 months` or `every 3 weeks`. Weekdays are possible too, like `every 2 weeks tue fri`, and so are dates of the month, like `monthly on 1,15 Jan 1 2027 Pay the rent`. On the 31st, a shorter month uses its last day
 - **A name like “Yearly review”** that comes once has `once` in front, so that it is not read as a repeat
 - **Date:** like `May 12`, `12 May` or `5/12`, the month first. `every 4 months` counts from this date. Without a year it is the next time the date comes. What repeats more often than every year can also have started a short time ago, like `monthly Dec 5` at the end of December
 - **The year of a yearly event** is the year it began in, like the year of birth in `yearly May 12 1990`. It is also in the calendar of the years since then, and its days say the year and the years since: `1990 · 37 years old` for a category with the cake icon, and `since 2015 · 12 years` for all others

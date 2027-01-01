@@ -3,11 +3,13 @@
 export const TABLE = { CATEGORIES: 'todo_categories', TASKS: 'todo_tasks', MARKS: 'todo_marks', POMODOROS: 'todo_pomodoros', KEYS: 'todo_keys' };
 
 export const REPEAT = { DAY: 'day', WEEKDAY: 'weekday', WEEK: 'week', MONTH: 'month', YEAR: 'year' };
-export const REPEAT_LABEL = { [REPEAT.DAY]: 'Every day', [REPEAT.WEEKDAY]: 'Monday to Friday', [REPEAT.WEEK]: 'Every week on…', [REPEAT.MONTH]: 'Every month', [REPEAT.YEAR]: 'Every year' };
+export const REPEAT_LABEL = { [REPEAT.DAY]: 'Every day', [REPEAT.WEEKDAY]: 'Monday to Friday', [REPEAT.WEEK]: 'Every week on…', [REPEAT.MONTH]: 'Every month on…', [REPEAT.YEAR]: 'Every year' };
 
 /** What can come every 2, 3 or more times, like every 2 months: the word for the form. */
 export const UNITS = { [REPEAT.DAY]: 'days', [REPEAT.WEEK]: 'weeks', [REPEAT.MONTH]: 'months', [REPEAT.YEAR]: 'years' };
 export const MAX_EVERY = 99;
+/** The last date that a month can have. */
+export const MAX_DATE = 31;
 /** The years that a yearly event can begin in, like the year of birth. */
 export const YEARS = { FIRST: 1900, LAST: 2099 };
 
@@ -27,8 +29,13 @@ export const colorOf = (category) => OLD_COLOR[category.color] ?? category.color
 /** True for Birthday and Anniversary, the categories that everybody has. They cannot be changed or deleted. */
 export const isFixed = (category) => Boolean(category.fixed);
 
-/** A challenge is a to-do for every day of a fixed number of days. With a playlist each day has its own video. Usually the first video is an introduction, so day 1 has the second one. */
-export const CHALLENGE = { USUAL_DAYS: 30, MAX_DAYS: 366, USUAL_VIDEO: 2, MAX_VIDEO: 5000 };
+/**
+ * A challenge is a to-do that comes a fixed number of times. Each time is one of its days, also when it does not come every day. MAX_SPAN is how many days the last one can be after the first one, about 10 years.
+ * With a playlist each day has its own video. Usually the first video is an introduction, so day 1 has the second one.
+ */
+export const CHALLENGE = { USUAL_DAYS: 30, MAX_DAYS: 366, MAX_SPAN: 3660, USUAL_VIDEO: 2, MAX_VIDEO: 5000 };
+/** How a challenge can repeat. Every year would take too long. */
+export const CHALLENGE_REPEATS = [REPEAT.DAY, REPEAT.WEEKDAY, REPEAT.WEEK, REPEAT.MONTH];
 
 export const MAX_LETTERS = { TEXT: 300, NOTE: 2000, CATEGORY: 30, LINK: 500 };
 

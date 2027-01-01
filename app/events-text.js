@@ -2,8 +2,8 @@
 import { makeDay, monthName, monthOf, weekdayOf, yearOf } from './dates.js';
 import { ALL_DAYS, TIME, WORK_DAYS, inOrder, isInSchedule, isSameDays, placeOf, readDays, readTimes, showDays, showTimes, weekdayAt } from './schedule-text.js';
 import { categoryOf, compareLines, joinLine, nameOf, readName } from './text-lines.js';
-import { dayIn, everyOf, isEvent, toMinutes, toTime, weekdaysOf } from './todo-list.js';
-import { MAX_EVERY, REPEAT } from './todo-rules.js';
+import { dateOf, dayIn, datesOf, everyOf, isEvent, toMinutes, toTime, weekdaysOf } from './todo-list.js';
+import { MAX_DATE, MAX_EVERY, REPEAT } from './todo-rules.js';
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => monthName(i + 1));
 const SHORT = 3; // letters of a short name, like "may"
@@ -14,8 +14,9 @@ const WORD = { [REPEAT.DAY]: 'daily', [REPEAT.WEEK]: 'weekly', [REPEAT.MONTH]: '
 /** True for what this text shows: every event that is not in the weekly schedule. */
 export const isHere = (task) => isEvent(task) && !isInSchedule(task);
 
-// What one line says is an entry: { repeat, every, days, month, date, year, start, end, text, category }. `repeat` is null for an event that
+// What one line says is an entry: { repeat, every, days, dates, month, date, year, start, end, text, category }. `repeat` is null for an event that
 // comes once, and REPEAT.WEEK for Monday to Friday too. `days` are the days of the week as in schedule-text.js, or null for the day of the date.
+// `dates` are the dates of what comes every month, or null for the one of the date.
 // `year` is null when the line has none, or when a yearly event has no year that it began in, and `start` and `end` are null for the whole day.
 
 // ---------- to text ----------
@@ -25,9 +26,9 @@ const LOOKS_REPEATING = new RegExp(String.raw`^${REPEATS}\b|\b${REPEATS}$`, 'i')
 const REPEATS_AT_END = new RegExp(String.raw`#[^#]* ${REPEATS}$`, 'i'); // after a category
 
 const showWeekdays = (days) => (isSameDays(days, ALL_DAYS) ? 'mon-sun' : showDays(days));
-function showRepeat({ repeat, every, days, text }) {
+function showRepeat({ repeat, every, days, dates, text }) {
   if (!repeat) return LOOKS_REPEATING.test(text) ? ONCE : '';
-  return [every > 1 ? `every ${every} ${repeat}s` : WORD[repeat], days ? showWeekdays(days) : ''].filter(Boolean).join(' ');
+  return [every > 1 ? `every ${every} ${repeat}s` : WORD[repeat], days ? showWeekdays(days) : '', dates ? `on ${dates.join()}` : ''].filter(Boolean).join(' ');
 }
 /** The date of a line, with the year when it has one. For an event that repeats it is its first year. */
 const showDate = ({ month, date, year }) => `${MONTHS[month - 1].slice(0, SHORT)} ${date}${year === null ? '' : ` ${year}`}`;
@@ -37,6 +38,12 @@ export const showLine = (entry) => joinLine([showRepeat(entry), showDate(entry),
 /** True for what comes every year, like a birthday. */
 const isPlainYear = (one) => one.repeat === REPEAT.YEAR && everyOf(one) === 1;
 
+/** The dates of what comes every month, in their order, or null when it is only the one of its first day. */
+function ownDates(dates, first) {
+  const own = [...new Set(dates)].sort((a, b) => a - b);
+  return own.length === 1 && own[0] === first ? null : own;
+}
+
 function entryOf(task, categories) {
   const isWeekdays = task.repeat === REPEAT.WEEKDAY;
   const start = task.time === null ? null : toMinutes(task.time);
@@ -45,7 +52,8 @@ function entryOf(task, categories) {
   return {
     task, repeat: isWeekdays ? REPEAT.WEEK : task.repeat, every: everyOf(task),
     days: isWeekdays ? WORK_DAYS : task.repeat === REPEAT.WEEK && !isOwnDay ? inOrder(weekdays.map(placeOf)) : null,
-    month: monthOf(task.day), date: Number(task.day.slice(8)), year: isPlainYear(task) && task.no_year ? null : yearOf(task.day),
+    dates: task.repeat === REPEAT.MONTH ? ownDates(datesOf(task), dateOf(task.day)) : null,
+    month: monthOf(task.day), date: dateOf(task.day), year: isPlainYear(task) && task.no_year ? null : yearOf(task.day),
     start, end: start === null ? null : start + task.minutes, text: task.text, category: categoryOf(task, categories),
   };
 }
@@ -62,7 +70,8 @@ export function toText(tasks, categories) {
 // ---------- from text ----------
 
 const DAY_WORDS = String.raw`(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*(?:(?:\s*[-–—]\s*|[,\s]+)(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*)*`;
-const START = new RegExp(String.raw`^(?:(?<once>once)|(?<word>daily|weekly|monthly|yearly)|every (?:(?<every>\d+) )?(?<unit>day|week|month|year)s?)(?: (?:on )?(?<days>${DAY_WORDS}))?[:,]? `, 'i');
+const DATES = String.raw`\d{1,2}(?:st|nd|rd|th)?(?:[,\s]+\d{1,2}(?:st|nd|rd|th)?)*`;
+const START = new RegExp(String.raw`^(?:(?<once>once)|(?<word>daily|weekly|monthly|yearly)|every (?:(?<every>\d+) )?(?<unit>day|week|month|year)s?)(?: (?:on )?(?<days>${DAY_WORDS})| on (?<dates>${DATES}))?[:,]? `, 'i');
 const DATE = String.raw`(?<date>\d{1,2})(?:st|nd|rd|th)?`;
 const YEAR = String.raw`(?:,? (?<year>(?:19|20)\d\d)\b)?`;
 // A time has am, pm or minutes, so that a number at the start of a name is not a time.
@@ -81,15 +90,18 @@ function readMonth(word) {
   if (place < 0) throw new Error(`“${word}” is not a month. Write dates like “May 12”.`);
   return place + 1;
 }
-/** Reads the words before the date, like "every 2 months": { repeat, every, days }. */
+/** Reads the words before the date, like "every 2 months": { repeat, every, days, dates }. */
 function readRepeat(parts) {
-  if (!parts || parts.once) return { repeat: null, every: 1, days: null };
+  if (!parts || parts.once) return { repeat: null, every: 1, days: null, dates: null };
   const word = parts.word?.toLowerCase();
   const repeat = word ? Object.values(REPEAT).find((one) => WORD[one] === word) : parts.unit.toLowerCase();
   const every = Number(parts.every ?? 1);
   if (every < 1 || every > MAX_EVERY) throw new Error(`The number after “every” has to be between 1 and ${MAX_EVERY}.`);
   if (parts.days && repeat !== REPEAT.WEEK) throw new Error('Days of the week go with “weekly” or “every 2 weeks”.');
-  return { repeat, every, days: parts.days ? readDays(parts.days) : null };
+  if (parts.dates && repeat !== REPEAT.MONTH) throw new Error('Dates like “on 1,15” go with “monthly” or “every 2 months”.');
+  const dates = parts.dates?.match(/\d+/g).map(Number) ?? null;
+  if (dates?.some((date) => date < 1 || date > MAX_DATE)) throw new Error(`The dates after “on” have to be between 1 and ${MAX_DATE}.`);
+  return { repeat, every, days: parts.days ? readDays(parts.days) : null, dates };
 }
 function readClock({ from, to, at }) {
   if (!from && !at) return { start: null, end: null };
@@ -104,7 +116,7 @@ function readLine(line, categories) {
   const month = parts.word ? readMonth(parts.word) : Number(parts.month);
   const [date, year] = [Number(parts.date), parts.year ? Number(parts.year) : null];
   if (!makeDay(year ?? LEAP_YEAR, month, date)) throw new Error('This date does not exist. Write it like “May 12”, or with numbers the month first, like 5/12.');
-  return { ...repeating, month, date, year, ...readClock(parts), ...readName(parts.name, categories) };
+  return { ...repeating, dates: repeating.dates && ownDates(repeating.dates, date), month, date, year, ...readClock(parts), ...readName(parts.name, categories) };
 }
 
 const daysFrom = (a, b) => Math.abs(Date.parse(a) - Date.parse(b));
@@ -130,6 +142,7 @@ export function toValues(entry, today, before = null) {
   return {
     text, day, time: start === null ? null : toTime(start), minutes: start === null ? null : end - start,
     repeat: isWeekdays ? REPEAT.WEEKDAY : entry.repeat, every: every > 1 ? every : null, weekdays: isWeekly ? entry.days?.map(weekdayAt) ?? [weekdayOf(day)] : null,
+    dates: entry.repeat === REPEAT.MONTH ? entry.dates ?? [entry.date] : null,
     category_id: category?.id ?? null, is_event: true, no_year: isPlainYear(entry) && entry.year === null,
   };
 }

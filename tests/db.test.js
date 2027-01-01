@@ -5,7 +5,7 @@ import { after, before, test } from 'node:test';
 import { addDays } from '../app/dates.js';
 import { HTTP, createClient } from '../app/supa.js';
 import { ICON } from '../app/todo-icons.js';
-import { CHALLENGE, GOAL, MAX_EVERY, REPEAT, STATE, TABLE } from '../app/todo-rules.js';
+import { CHALLENGE, GOAL, MAX_DATE, MAX_EVERY, REPEAT, STATE, TABLE } from '../app/todo-rules.js';
 import { PEOPLE, PUBLISHABLE_KEY, memoryStorage, startSupabase } from './local-supabase.js';
 
 let supa;
@@ -56,6 +56,12 @@ test('something can come every week on more than one weekday', async () => {
   const { weekdays } = await me.insert(TABLE.TASKS, newTask({ repeat: REPEAT.WEEK, weekdays: [2, 3, 5] }));
   assert.deepEqual(weekdays, [2, 3, 5]);
   for (const wrong of [[], [7], [-1], [null]]) await assert.rejects(me.insert(TABLE.TASKS, newTask({ repeat: REPEAT.WEEK, weekdays: wrong })), refused(HTTP.BAD_REQUEST), JSON.stringify(wrong));
+});
+test('something can come every month on more than one date', async () => {
+  const [me] = people;
+  const { dates } = await me.insert(TABLE.TASKS, newTask({ repeat: REPEAT.MONTH, dates: [1, 15, MAX_DATE] }));
+  assert.deepEqual(dates, [1, 15, MAX_DATE]);
+  for (const wrong of [[], [0], [MAX_DATE + 1], [null], [1, null]]) await assert.rejects(me.insert(TABLE.TASKS, newTask({ repeat: REPEAT.MONTH, dates: wrong })), refused(HTTP.BAD_REQUEST), JSON.stringify(wrong));
 });
 test('something can come every 2 months', async () => {
   const [me] = people;
@@ -118,15 +124,16 @@ test('a goal has the first day of its week or month, with or without a day', asy
   const wrong = [{ goal: GOAL.WEEK }, { goal_from: '2026-12-28' }, { ...week, goal_from: '2026-12-29' }, { ...month, goal_from: '2026-12-02' }, { ...month, goal: 'year' }, { ...week, repeat: REPEAT.DAY }, { ...week, is_event: true }, { ...week, time: '09:00', minutes: 30 }];
   for (const values of wrong) await assert.rejects(me.insert(TABLE.TASKS, newTask(values)), refused(HTTP.BAD_REQUEST), JSON.stringify(values));
 });
-test('a challenge comes every day and has a last day, and only a challenge has a link', async () => {
+test('a challenge repeats, but not every year, and has a last day, and only a challenge has a link', async () => {
   const [me] = people;
   const add = (values) => me.insert(TABLE.TASKS, newTask({ repeat: REPEAT.DAY, until: '2027-01-29', is_challenge: true, ...values }));
   const { link, first_video, videos } = await add({ link: 'https://youtu.be/abc', first_video: 2 });
   assert.deepEqual(videos, []);
   assert.deepEqual((await add({ videos: ['Nvlxn0EnmbM', 'a-b_c123456'] })).videos, ['Nvlxn0EnmbM', 'a-b_c123456']);
   assert.deepEqual([link, first_video], ['https://youtu.be/abc', 2]);
-  assert.equal((await add({ until: addDays('2026-12-30', CHALLENGE.MAX_DAYS - 1) })).link, '');
-  const wrong = [{ until: null }, { until: '2026-12-29' }, { until: addDays('2026-12-30', CHALLENGE.MAX_DAYS) }, { repeat: null }, { repeat: REPEAT.WEEK }, { every: 2 }, { is_event: true }, { time: '09:00', minutes: 30 }, { link: 'javascript:alert(1)' }, { link: 'https://youtu.be/abc', is_challenge: false }, { first_video: 0 }, { videos: ['short'] }, { videos: [null] }, { videos: ['Nvlxn0EnmbM x'] }, { videos: ['Nvlxn0EnmbM'], is_challenge: false }, { first_video: CHALLENGE.MAX_VIDEO + 1 }];
+  assert.equal((await add({ until: addDays('2026-12-30', CHALLENGE.MAX_SPAN) })).link, '');
+  for (const values of [{ every: 2 }, { repeat: REPEAT.WEEKDAY }, { repeat: REPEAT.WEEK, weekdays: [1, 3] }, { repeat: REPEAT.MONTH, dates: [1, 15] }]) assert.equal((await add(values)).is_challenge, true);
+  const wrong = [{ until: null }, { until: '2026-12-29' }, { until: addDays('2026-12-30', CHALLENGE.MAX_SPAN + 1) }, { repeat: null }, { repeat: REPEAT.YEAR }, { is_event: true }, { time: '09:00', minutes: 30 }, { link: 'javascript:alert(1)' }, { link: 'https://youtu.be/abc', is_challenge: false }, { first_video: 0 }, { videos: ['short'] }, { videos: [null] }, { videos: ['Nvlxn0EnmbM x'] }, { videos: ['Nvlxn0EnmbM'], is_challenge: false }, { first_video: CHALLENGE.MAX_VIDEO + 1 }];
   for (const values of wrong) await assert.rejects(add(values), refused(HTTP.BAD_REQUEST), JSON.stringify(values));
 });
 test('blocks and Pomodoros belong to one person', async () => {

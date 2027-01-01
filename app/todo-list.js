@@ -1,6 +1,6 @@
 // Works out which to-dos are on which day. Nothing here is saved or shown.
 import { addDays, daysInMonth, makeDay, monthKey, monthOf, sinceMonday, weekdayOf, yearOf } from './dates.js';
-import { GOAL, REPEAT, STATE } from './todo-rules.js';
+import { CHALLENGE, GOAL, REPEAT, STATE } from './todo-rules.js';
 
 const WORK_DAYS = 5;
 const WEEK_DAYS = 7;
@@ -18,28 +18,29 @@ export const isEvent = (task) => Boolean(task.is_event);
 /** A time block has a length. It can be 0, for a moment like "Wake up". */
 export const isBlock = (task) => !isEvent(task) && Number.isInteger(task.minutes);
 export const isAllDay = (event) => event.start === null;
-/** A challenge, like 31 days of yoga, comes every day from its first day to its last one. Each day has a number. */
+/** A challenge, like 31 days of yoga, repeats from its first day to its last one. Each day when it comes has a number. */
 export const isChallenge = (task) => Boolean(task.is_challenge);
 
-const dateOf = (day) => Number(day.slice(8));
+/** "2027-01-15" -> 15 */
+export const dateOf = (day) => Number(day.slice(8));
 
-/** True on the same date of a month. In a shorter month the 31st becomes the last day. */
-const isSameDate = (first, day) => dateOf(day) === Math.min(dateOf(first), daysInMonth(yearOf(day), monthOf(day)));
+/** The weekdays of something that comes every week, from 0 for Sunday. Without its own ones it is the weekday of its first day. */
+export const weekdaysOf = (task) => task.weekdays ?? [weekdayOf(task.day)];
+/** The dates of something that comes every month, from 1 to 31. Without its own ones it is the date of its first day. */
+export const datesOf = (task) => task.dates ?? [dateOf(task.day)];
+/** True on one of these dates of a month. In a shorter month the 31st becomes the last day. */
+const isOnDate = (dates, day) => dates.some((date) => dateOf(day) === Math.min(date, daysInMonth(yearOf(day), monthOf(day))));
 
 const FITS = {
   [REPEAT.DAY]: () => true,
-  [REPEAT.WEEKDAY]: (first, day) => sinceMonday(day) < WORK_DAYS,
-  [REPEAT.WEEK]: (first, day, weekdays) => weekdays.includes(weekdayOf(day)),
-  [REPEAT.MONTH]: isSameDate,
-  [REPEAT.YEAR]: (first, day) => monthOf(day) === monthOf(first) && isSameDate(first, day),
+  [REPEAT.WEEKDAY]: (task, day) => sinceMonday(day) < WORK_DAYS,
+  [REPEAT.WEEK]: (task, day) => weekdaysOf(task).includes(weekdayOf(day)),
+  [REPEAT.MONTH]: (task, day) => isOnDate(datesOf(task), day),
+  [REPEAT.YEAR]: (task, day) => monthOf(day) === monthOf(task.day) && isOnDate([dateOf(task.day)], day),
 };
-/** The weekdays of something that comes every week, from 0 for Sunday. Without its own ones it is the weekday of its first day. */
-export const weekdaysOf = (task) => task.weekdays ?? [weekdayOf(task.day)];
 /** 2 for something that comes every 2 months, and 1 for every month. */
 export const everyOf = (task) => task.every ?? 1;
 const daysBetween = (first, day) => (Date.parse(day) - Date.parse(first)) / DAY_MS;
-/** How many days a challenge has. */
-export const lengthOf = (challenge) => daysBetween(challenge.day, challenge.until) + 1;
 const mondayOf = (day) => addDays(day, -sinceMonday(day));
 /** The first day of the week or month that a goal is for. */
 export const goalStart = (goal, day) => (goal === GOAL.WEEK ? mondayOf(day) : `${monthKey(day)}-01`);
@@ -52,13 +53,28 @@ const STEPS = {
 };
 const isItsTurn = (task, day) => everyOf(task) === 1 || STEPS[task.repeat](task.day, day) % everyOf(task) === 0;
 /** True when a repeating to-do comes on this day. */
-export const comesOn = (task, day) => day >= task.day && (!task.until || day <= task.until) && FITS[task.repeat](task.day, day, weekdaysOf(task)) && isItsTurn(task, day);
+export const comesOn = (task, day) => day >= task.day && (!task.until || day <= task.until) && FITS[task.repeat](task, day) && isItsTurn(task, day);
 /** The day of a to-do. For one that repeats it is the first day, from its day on, when it really comes. */
 export function firstDayOf(task) {
   let { day } = task;
   const each = { ...task, every: null }; // every 2 weeks on Tuesday starts on the next Tuesday, and counts from there
   while (task.repeat && !comesOn(each, day)) day = addDays(day, 1);
   return day;
+}
+/** All days of a challenge, the first one first. */
+function challengeDays(task) {
+  const days = [];
+  for (let { day } = task; day <= task.until; day = addDays(day, 1)) if (comesOn(task, day)) days.push(day);
+  return days;
+}
+/** How many days a challenge has. */
+export const lengthOf = (challenge) => challengeDays(challenge).length;
+/** The last day of a challenge with so many days: { day, repeat, every, weekdays, dates }. Null when it would take too long. */
+export function lastDayOf(challenge, count) {
+  const end = addDays(challenge.day, CHALLENGE.MAX_SPAN);
+  let left = count;
+  for (let { day } = challenge; day <= end; day = addDays(day, 1)) if (comesOn(challenge, day) && --left === 0) return day;
+  return null;
 }
 /** The first date from a year on, or for something that repeats the last one before it, when February 29 is not in that year. */
 export function dayIn({ repeat, month, date }, year) {
@@ -68,9 +84,11 @@ export function dayIn({ repeat, month, date }, year) {
 }
 /** A yearly event on the date of `day` that began in `year`. */
 export const yearlyFrom = (day, year) => dayIn({ repeat: REPEAT.YEAR, month: monthOf(day), date: dateOf(day) }, year);
-const weekdayKey = (task) => weekdaysOf(task).toSorted().join();
+// The days of the week or the dates that two to-dos have to share.
+const DAYS_KEY = { [REPEAT.WEEK]: weekdaysOf, [REPEAT.MONTH]: datesOf };
+const daysKey = (task) => DAYS_KEY[task.repeat]?.(task).toSorted().join();
 /** True when two to-dos repeat in the same way. */
-export const isSameRepeat = (a, b) => a.repeat === b.repeat && everyOf(a) === everyOf(b) && (a.repeat !== REPEAT.WEEK || weekdayKey(a) === weekdayKey(b));
+export const isSameRepeat = (a, b) => a.repeat === b.repeat && everyOf(a) === everyOf(b) && daysKey(a) === daysKey(b);
 
 export const markKey = (id, day) => `${id}:${day}`;
 export const byPosition = (a, b) => a.position - b.position || a.id.localeCompare(b.id);
@@ -95,6 +113,11 @@ export function createList(tasks, marks, categories, pomodoros = []) {
   const byId = new Map(here.map((task) => [task.id, task]));
   const pomodorosByDay = Map.groupBy(pomodoros, (one) => one.day);
 
+  const daysOfChallenge = new Map(); // the id of a challenge -> its days, worked out once
+  function numberOf(task, day) {
+    if (!daysOfChallenge.has(task.id)) daysOfChallenge.set(task.id, challengeDays(task));
+    return daysOfChallenge.get(task.id).indexOf(day) + 1;
+  }
   const categoryOf = (task) => known.get(task?.category_id) ?? null;
 
   const isOn = (task, day) => (task.repeat ? comesOn(task, day) && stateOf(task, day) !== STATE.SKIPPED : task.day === day);
@@ -115,7 +138,7 @@ export function createList(tasks, marks, categories, pomodoros = []) {
   function ownPart(task, day) {
     if (isEvent(task)) return eventTimes(task);
     if (isBlock(task)) return timesOf(task, day);
-    return { block: blockOf(task, day), ...(isChallenge(task) ? { number: daysBetween(task.day, day) + 1 } : {}) };
+    return { block: blockOf(task, day), ...(isChallenge(task) ? { number: numberOf(task, day) } : {}) };
   }
   const toItem = (task, day) => ({
     task, day, isDone: task.repeat ? stateOf(task, day) === STATE.DONE : Boolean(task.done_on), category: categoryOf(task), ...ownPart(task, day),
@@ -145,7 +168,7 @@ export function createList(tasks, marks, categories, pomodoros = []) {
     /** The single to-dos from before a day that are not done, oldest first. Goals are not in it, because they stay in their week or month. */
     leftBefore: (day) => single.filter((task) => task.day && task.day < day && !task.done_on && !task.goal && !isBlock(task) && !isEvent(task)).sort((a, b) => a.day.localeCompare(b.day) || byPosition(a, b)).map((task) => toItem(task, task.day)),
     /** The challenges, the first one to start first: { task, category, days }. `days` has an item for each day. */
-    challenges: () => here.filter(isChallenge).sort((a, b) => a.day.localeCompare(b.day) || byPosition(a, b)).map((task) => ({ task, category: categoryOf(task), days: Array.from({ length: lengthOf(task) }, (_, i) => toItem(task, addDays(task.day, i))) })),
+    challenges: () => here.filter(isChallenge).sort((a, b) => a.day.localeCompare(b.day) || byPosition(a, b)).map((task) => ({ task, category: categoryOf(task), days: challengeDays(task).map((day) => toItem(task, day)) })),
     /** One to-do on one day, or null when it is not there any more. */
     find(id, day) {
       const task = byId.get(id);

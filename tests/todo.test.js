@@ -2,10 +2,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { addDays } from '../app/dates.js';
-import { GOAL, PERIOD, REPEAT, STATE, colorOf } from '../app/todo-rules.js';
+import { CHALLENGE, GOAL, PERIOD, REPEAT, STATE, colorOf } from '../app/todo-rules.js';
 import { blockAt, breakAfter } from '../app/plan.js';
 import { linkOn, playlistOf, readLink } from '../app/todo-links.js';
-import { comesOn, createList, firstDayOf, goalStart, isSameRepeat, lengthOf, toMinutes, toTime } from '../app/todo-list.js';
+import { comesOn, createList, firstDayOf, goalStart, isSameRepeat, lastDayOf, lengthOf, toMinutes, toTime } from '../app/todo-list.js';
 import { ICON, ICON_PATH, iconOf, ownColor } from '../app/todo-icons.js';
 import { challengeNumbers, daysInARow, partsOf, periodBefore, statsOf, stepPeriod, timesInARow } from '../app/todo-stats.js';
 
@@ -65,6 +65,19 @@ test('the same weekdays in another order, or from the first day, are the same re
 });
 test('every month on the 31st comes on the last day of shorter months', () => {
   assert.deepEqual(daysOf({ repeat: REPEAT.MONTH, day: '2027-01-31' }, '2027-01-01', 120), ['2027-01-31', '2027-02-28', '2027-03-31', '2027-04-30']);
+});
+test('every month on chosen dates, and a shorter month has its last day only once', () => {
+  assert.deepEqual(daysOf({ repeat: REPEAT.MONTH, dates: [15, 1], day: '2027-01-01' }, '2027-01-01', 59), ['2027-01-01', '2027-01-15', '2027-02-01', '2027-02-15']);
+  assert.deepEqual(daysOf({ repeat: REPEAT.MONTH, dates: [30, 31], day: '2027-01-30' }, '2027-01-01', 90), ['2027-01-30', '2027-01-31', '2027-02-28', '2027-03-30', '2027-03-31']);
+  assert.deepEqual(daysOf({ repeat: REPEAT.MONTH, every: 2, dates: [5, 20], day: '2027-01-20' }, '2027-01-01', 90), ['2027-01-20', '2027-03-05', '2027-03-20']);
+});
+test('the first day on a chosen date, and the same dates in another order are the same repeat', () => {
+  const rent = { repeat: REPEAT.MONTH, dates: [1, 15], day: '2027-01-20' };
+  assert.equal(firstDayOf(rent), '2027-02-01');
+  assert.equal(firstDayOf({ ...rent, dates: [31], day: '2027-02-10' }), '2027-02-28');
+  assert.ok(isSameRepeat(rent, { ...rent, dates: [15, 1] }));
+  assert.ok(isSameRepeat({ repeat: REPEAT.MONTH, day: '2027-01-05' }, { repeat: REPEAT.MONTH, day: '2027-02-05', dates: [5] }), 'one from before there were dates');
+  assert.ok(!isSameRepeat(rent, { ...rent, dates: [1] }));
 });
 test('every year on February 29 comes on the 28th in other years', () => {
   assert.deepEqual(daysOf({ repeat: REPEAT.YEAR, day: '2028-02-29' }, '2028-02-01', 400), ['2028-02-29', '2029-02-28']);
@@ -295,6 +308,28 @@ test('a challenge has a number for each day, also over the new year', () => {
 test('a challenge of one day, and one that was deleted', () => {
   const list = listOf([challenge({ until: '2026-12-28' }), challenge({ is_deleted: true })]);
   assert.deepEqual(list.challenges().map(({ days }) => days.length), [1]);
+});
+test('a challenge that does not come every day has a number for each day when it comes', () => {
+  const yoga = challenge({ every: 2, until: '2027-01-01' });
+  const list = listOf([yoga]);
+  assert.deepEqual(list.challenges()[0].days.map(({ day, number }) => [day, number]), [['2026-12-28', 1], ['2026-12-30', 2], ['2027-01-01', 3]]);
+  assert.equal(list.find(yoga.id, '2026-12-29'), null);
+  assert.equal(list.on('2026-12-30')[0].number, 2);
+  const done = [mark(yoga, '2026-12-28', STATE.DONE), mark(yoga, '2026-12-29', STATE.DONE)]; // the second one is from before the repeat was changed
+  assert.deepEqual(challengeNumbers(listOf([yoga], done).challenges()[0], '2026-12-29'), { done: 1, inARow: 1, best: 1, left: 2 }, 'a day between does not break the row');
+});
+test('the last day of a challenge comes from the number of its days, in every way it can repeat', () => {
+  const day = '2027-01-01'; // a Friday
+  const last = (values, count) => lastDayOf({ day, ...values }, count);
+  assert.equal(last({ repeat: REPEAT.DAY }, 31), '2027-01-31');
+  assert.equal(last({ repeat: REPEAT.DAY, every: 2 }, 30), addDays(day, 58));
+  assert.equal(last({ repeat: REPEAT.WEEKDAY }, 2), '2027-01-04');
+  assert.equal(last({ repeat: REPEAT.WEEK, weekdays: [1, 5] }, 3), '2027-01-08');
+  assert.equal(last({ repeat: REPEAT.MONTH, dates: [1, 15] }, 4), '2027-02-15');
+  assert.equal(last({ repeat: REPEAT.DAY }, 1), day);
+  assert.equal(last({ repeat: REPEAT.WEEK }, CHALLENGE.MAX_DAYS), addDays(day, 7 * (CHALLENGE.MAX_DAYS - 1)));
+  assert.equal(last({ repeat: REPEAT.MONTH, dates: [1] }, CHALLENGE.MAX_DAYS), null, 'it would take 30 years');
+  for (const one of [{ repeat: REPEAT.DAY, every: 3 }, { repeat: REPEAT.MONTH, dates: [1, 31] }]) assert.equal(lengthOf({ day, ...one, until: last(one, 7) }), 7);
 });
 test('the numbers of a challenge: today does not break the row before it is over, and a missed day does', () => {
   const yoga = challenge({ until: '2027-01-03' }); // 7 days

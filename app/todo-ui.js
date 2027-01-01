@@ -7,10 +7,10 @@ import { views as challengeViews } from './todo-challenges.js';
 import * as data from './todo-data.js';
 import { linkOn, playlistOf, readLink } from './todo-links.js';
 import { readPlaylist } from './todo-playlist.js';
-import { MIDNIGHT, everyOf, firstDayOf, goalStart, isAllDay, isChallenge, isSameRepeat, lengthOf, toMinutes, toTime, weekdaysOf, yearlyFrom } from './todo-list.js';
+import { MIDNIGHT, dateOf, datesOf, everyOf, firstDayOf, goalStart, isAllDay, isChallenge, isSameRepeat, lastDayOf, lengthOf, toMinutes, toTime, weekdaysOf, yearlyFrom } from './todo-list.js';
 import { stepPeriod } from './todo-stats.js';
 import { ICON, iconOf, ownColor } from './todo-icons.js';
-import { CHALLENGE, FILTER, GOAL, MAX_EVERY, MAX_LETTERS, NO_GOAL, PERIOD, REPEAT, REPEAT_LABEL, UNITS, VIEW, YEARS, colorOf, isFixed } from './todo-rules.js';
+import { CHALLENGE, CHALLENGE_REPEATS, FILTER, GOAL, MAX_DATE, MAX_EVERY, MAX_LETTERS, NO_GOAL, PERIOD, REPEAT, REPEAT_LABEL, UNITS, VIEW, YEARS, colorOf, isFixed } from './todo-rules.js';
 import * as ownViews from './todo-views.js';
 
 const SYNC_MS = 60_000; // looks for changes of other devices while the app is on the screen
@@ -120,27 +120,37 @@ export async function chosenCategory(values, form) {
   if (!name) throw new Error('Write the name of the new category first.');
   return data.addCategory({ name, color: chosenColor(values, null, name), icon: values.get('icon') }, editedColors(form));
 }
+const WEEKDAY = 'weekday';
+const MONTH_DATE = 'month-date';
+/** What the boxes of repeatField have for a day. */
+const BOX_OF = { [WEEKDAY]: weekdayOf, [MONTH_DATE]: dateOf };
+const dayBox = (name, value, label, about, chosen) => `<label class="chip"><input type="checkbox" name="${name}" value="${value}" aria-label="${about}" ${chosen.includes(value) ? 'checked' : ''}>${label}</label>`;
 /**
- * The choice how often a to-do, block or event repeats, like every 2 months, and on which weekdays. `day` is the day in the same form, or null.
- * Until you choose weekdays yourself, the weekday goes with that day.
+ * The choice how often something repeats, like every 2 months, and on which weekdays or dates. `day` is the day in the same form, or null.
+ * Until you choose weekdays or dates yourself, they go with that day. So does the date of an event that has only one.
  */
-export function repeatField(task, day) {
-  const isWeekly = task.repeat === REPEAT.WEEK;
-  const chosen = isWeekly ? weekdaysOf(task) : day ? [weekdayOf(day)] : [];
-  return `<fieldset><legend>Repeat</legend>${chips('repeat', [['', 'Never'], ...Object.entries(REPEAT_LABEL)], task.repeat ?? '')}
+export function repeatField(task, day, choices = [['', 'Never'], ...Object.entries(REPEAT_LABEL)]) {
+  const [isWeekly, isMonthly] = [task.repeat === REPEAT.WEEK, task.repeat === REPEAT.MONTH];
+  const weekdays = isWeekly ? weekdaysOf(task) : day ? [weekdayOf(day)] : [];
+  const dates = isMonthly ? datesOf(task) : day ? [dateOf(day)] : [];
+  const hasOwnDates = isMonthly && !(task.is_event && dates.length === 1);
+  return `<fieldset><legend>Repeat</legend>${chips('repeat', choices, task.repeat ?? '')}
     <label class="every">Every <input name="every" value="${everyOf(task)}" inputmode="numeric" maxlength="${String(MAX_EVERY).length}" autocomplete="off"> ${Object.entries(UNITS).map(([repeat, word]) => `<span data-unit="${repeat}">${word}</span>`).join('')}</label>
-    <div class="weekdays" role="group" aria-label="Days of the week" ${isWeekly ? '' : 'data-follows'}>${weekOf(today()).map((one) => `<label class="chip"><input type="checkbox" name="weekday" value="${weekdayOf(one)}" aria-label="${showDay(one, { weekday: 'long' })}" ${chosen.includes(weekdayOf(one)) ? 'checked' : ''}>${showDay(one, { weekday: 'short' })}</label>`).join('')}</div></fieldset>`;
+    <div class="weekdays" role="group" aria-label="Days of the week" ${isWeekly ? '' : 'data-follows'}>${weekOf(today()).map((one) => dayBox(WEEKDAY, weekdayOf(one), showDay(one, { weekday: 'short' }), showDay(one, { weekday: 'long' }), weekdays)).join('')}</div>
+    <div class="month-dates" role="group" aria-label="Days of the month" ${hasOwnDates ? '' : 'data-follows'}>${Array.from({ length: MAX_DATE }, (_, i) => dayBox(MONTH_DATE, i + 1, i + 1, `Day ${i + 1} of the month`, dates)).join('')}</div></fieldset>`;
 }
-/** What was chosen in repeatField: { repeat, every, weekdays }. `every` is null when it comes each time. */
+/** What was chosen in repeatField: { repeat, every, weekdays, dates }. `every` is null when it comes each time. */
 export function chosenRepeat(values) {
   const repeat = values.get('repeat') || null;
   const count = UNITS[repeat] ? Number(values.get('every') || 1) : 1;
   if (!Number.isInteger(count) || count < 1) throw new Error(`The number after “Every” has to be between 1 and ${MAX_EVERY}.`);
   const every = count > 1 ? count : null;
-  if (repeat !== REPEAT.WEEK) return { repeat, every, weekdays: null };
-  const weekdays = values.getAll('weekday').map(Number);
-  if (!weekdays.length) throw new Error('Choose at least one day of the week.');
-  return { repeat, every, weekdays };
+  const chosen = (name) => values.getAll(name).map(Number);
+  const weekdays = repeat === REPEAT.WEEK ? chosen(WEEKDAY) : null;
+  const dates = repeat === REPEAT.MONTH ? chosen(MONTH_DATE) : null;
+  if (weekdays?.length === 0) throw new Error('Choose at least one day of the week.');
+  if (dates?.length === 0) throw new Error('Choose at least one day of the month.');
+  return { repeat, every, weekdays, dates };
 }
 /** Says when something that repeats comes first, when that is not the day in the form. */
 export function sayFirstDay(values) {
@@ -240,11 +250,13 @@ function eventSheet(event, day) {
 const challengeOf = (id) => data.todos().challenges().find(({ task }) => task.id === id);
 /** `challenge` is undefined for a new one. */
 function challengeSheet(challenge) {
-  const { text = '', note = '', time, link = '', first_video = CHALLENGE.USUAL_VIDEO, day = today() } = challenge?.task ?? {};
+  const task = challenge?.task ?? { repeat: REPEAT.DAY };
+  const { text = '', note = '', time, link = '', first_video = CHALLENGE.USUAL_VIDEO, day = today() } = task;
   const number = (most) => `min="1" max="${most}" inputmode="numeric"`;
   openSheet(challenge ? 'Edit challenge' : 'New challenge', `<form class="edit-todo" data-todo-form="save-challenge" data-challenge="${challenge?.task.id ?? ''}">
     ${field('Name', 'text', { value: text, required: true, attrs: `maxlength="${MAX_LETTERS.TEXT}" placeholder="31 days of yoga" autocomplete="off"` })}
-    <div class="pair trio">${field('Start', 'day', { type: 'date', value: day, required: true })}${field('Days', 'days', { type: 'number', value: challenge ? lengthOf(challenge.task) : CHALLENGE.USUAL_DAYS, required: true, attrs: number(CHALLENGE.MAX_DAYS) })}${field('Time', 'time', { type: 'time', value: time ?? '' })}</div>
+    <div class="pair trio">${field('Start', 'day', { type: 'date', value: day, required: true })}${field('Days', 'days', { type: 'number', value: challenge ? lengthOf(task) : CHALLENGE.USUAL_DAYS, required: true, attrs: number(CHALLENGE.MAX_DAYS) })}${field('Time', 'time', { type: 'time', value: time ?? '' })}</div>
+    ${repeatField(task, day, CHALLENGE_REPEATS.map((repeat) => [repeat, REPEAT_LABEL[repeat]]))}
     ${field('Link', 'link', { value: link, attrs: `maxlength="${MAX_LETTERS.LINK}" inputmode="url" placeholder="youtube.com/playlist?list=…" autocomplete="off"` })}
     <fieldset class="pair first-video">${field('Day 1 is video', 'video', { type: 'number', value: first_video, required: true, attrs: number(CHALLENGE.MAX_VIDEO) })}<a class="link" target="_blank" rel="noopener noreferrer">Check day 1</a></fieldset>
     ${categoryField(challenge?.category)}
@@ -464,11 +476,16 @@ const forms = {
     if (!text) throw new Error('Write a name first.');
     const link = typed ? readLink(typed) : '';
     if (link === null) throw new Error('The link has to look like youtube.com/playlist?list=…');
+    const repeating = chosenRepeat(values);
+    const first = firstDayOf({ day, ...repeating });
+    const until = lastDayOf({ day: first, ...repeating }, days);
+    if (!until) throw new Error('This challenge would take more than 10 years. Choose fewer days.');
     const row = {
       text, note: clean(values.get('note')), time: values.get('time') || null, link, first_video: Number(values.get('video') ?? CHALLENGE.USUAL_VIDEO),
-      day, until: addDays(day, days - 1), repeat: REPEAT.DAY, every: null, weekdays: null, is_challenge: true, category_id: await chosenCategory(values, form),
+      day: first, until, ...repeating, is_challenge: true, category_id: await chosenCategory(values, form),
     };
     closeSheet();
+    sayFirstDay({ day, ...repeating });
     if (challenge?.task.videos && challenge.task.link !== link) row.videos = [];
     await doing(challenge ? data.saveAll(challenge.task, row) : data.addTask(row));
     syncAll();
@@ -583,9 +600,9 @@ function listen() {
       tick(item, target.checked).catch(problem);
     }
     if (target.name === 'all-day') target.form.querySelector('.times').disabled = target.checked;
-    if (target.name === 'weekday') target.closest('.weekdays').removeAttribute('data-follows');
+    if (target.name in BOX_OF) target.closest('[data-follows]')?.removeAttribute('data-follows');
     if (target.matches('.edit-todo [name=day]') && isDay(target.value)) {
-      for (const box of target.form.querySelectorAll('.weekdays[data-follows] input')) box.checked = Number(box.value) === weekdayOf(target.value);
+      for (const box of target.form.querySelectorAll('[data-follows] input')) box.checked = Number(box.value) === BOX_OF[box.name](target.value);
     }
     if (target.dataset.todoChange === 'hide-blocks') {
       at.areBlocksHidden = target.checked;
