@@ -9,7 +9,7 @@ what you add or tick in one of them is in the other one too.
 - **Year:** twelve small months with only the events, as dots in the color of their category. Beside them stands what the dots mean. At most three dots fit on a day. Point at a day to see the names. Press it for a pop-up with its events, where you can open each one, or go to this day, its week or its month
 - **Inbox:** for things without a day
 - **Scrolling to now:** Week and Month open at the block or event of now, and Year at this month. In Month on a phone nothing moves, so that you still see the month
-- **Stats:** how much of what you planned is done, for a week, a month, a year or all years, with your days in a row, your best weekday, your categories and what repeats
+- **Stats:** how much of what you planned is done, for a week, a month, a year or all years, with your days in a row, your best weekday, your categories, what repeats, and the time of your Pomodoros (below)
 - **One to-do:** press the box to tick it, and it becomes the snack of your theme. Press the words to change them, or to add a day, a time, a category, a note, or how often it repeats
 - **Moving:** drag a to-do up, down, or to another day. On a phone hold it for a moment first
 - **Events:** a birthday or an anniversary for the whole day, or the dentist at a time. They have no box to tick (below)
@@ -24,6 +24,12 @@ what you add or tick in one of them is in the other one too.
 
 It has no reminders: an iPhone gets notifications only from a server, and this app has none. The bell of the timer rings only while the page is open.
 
+## Stats
+
+- **Focus** is the time of your finished Pomodoros: all of it together, for each day, and for each time block. A Pomodoro has the category of its block, or else the one of its to-do, so the list of categories at the top works for it too
+- **Compared with before:** below the focus time, what is done and the full days stands how much more or less it is than in the week, month or year before. While a week, month or year still runs, only the same part of the one before counts, like Monday to Wednesday. It is not there for all years, or when there was nothing before
+- **Every day of the year** is in **Year**: one square for each day, with a stronger color the more to-dos you ticked. Point at a square, or press it on a phone, to see the day, what is done and the focus time
+
 ## Events
 
 - **New event** is in Today, Week and Month, and in the diary beside a page. It has a name, a day, **All day** or a time, and if you like a repeat, a category and a note. The end of the time can stay empty. For a birthday choose **Every year** and the category **Birthday**
@@ -37,7 +43,7 @@ It has no reminders: an iPhone gets notifications only from a server, and this a
 ## Time blocks and the timer
 
 - **A time block** is a part of the day for one thing, like "Study, 3:30 to 5:00 PM". It has a box to tick, and it can repeat like a to-do. Without an end it is a moment, like "Wake up". Its color is the color of its category. A block ends by midnight
-- **How long it is** stands after its time, like “3:30 – 5:00 PM · 1 h 30 min”. In Today the block of now gets darker from left to right as its time passes. A block that you ticked is crossed out
+- **How long it is** stands on a small strip of paper tape on its top right corner, like “1h 30m”. A block without an end has none. In Today the block of now gets darker from left to right as its time passes. A block that you ticked is crossed out
 - **To-dos** go into a block (drag them, or press the words and choose the block) or stay in **Any time**. When a block is over, the app asks where its open to-dos go
 - **A block never moves by itself.** It changes only when you open it and give it another time
 - **Pomodoros:** press **Start a Pomodoro** in Today when you are ready, in a block or in your free time. Nothing starts by itself. It runs 25 minutes, then a break of 5, or a long one of 15 after four. After the break it waits until you press Start again, and it goes on until you press Stop, also after the end of the block. **Focus** beside a to-do starts one for that to-do

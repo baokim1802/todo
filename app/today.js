@@ -7,7 +7,7 @@ import { MIDNIGHT, isAllDay, isBlock, isEvent, isSameRepeat, toMinutes, toTime }
 import { MAX_LETTERS, VIEW } from './todo-rules.js';
 import { timesInARow } from './todo-stats.js';
 import { categoryField, checkbox, chosenCategory, chosenRepeat, chosenTimes, clean, doing, draw, itemOf, noteField, repeatField, sayFirstDay, timeFields } from './todo-ui.js';
-import { addForm, eventSign, hours, icon, leftNotice, planLines, quick, row, showLength, showTime, step, tickBox, tint } from './todo-views.js';
+import { addForm, eventSign, hours, icon, leftNotice, lengthTape, planLines, quick, row, showLength, showTime, step, tickBox, tint } from './todo-views.js';
 
 const { PHASE } = timer;
 const USUAL_LENGTH = 60; // of a new block
@@ -50,8 +50,8 @@ function blockCard(block, at, items, { isNow }) {
   const isOver = day < today() || (day === today() && block.end <= time);
   const isFilling = !isDone && isGoingOn(block, time);
   return `<li class="slot ${tint(block.category)} ${isNow ? 'is-now' : ''} ${isFilling ? 'filling' : ''} ${isDone ? 'done' : ''}" data-id="${task.id}" data-day="${day}" ${hasLength(block) ? `data-drop="${day}" data-block="${task.id}"` : ''} style="--length: ${isDone ? 0 : block.end - block.start}${isFilling ? `; --over: ${(partOver(block, time) * 100).toFixed(1)}%` : ''}">
-    ${tickBox(block, at)}<button class="name" data-todo-do="edit-block">${esc(task.text)}</button>${treats(block, day, 'small')}
-    <small class="hours">${about}${task.note ? icon('note', 'mark') : ''}</small>
+    ${tickBox(block, at)}<button class="name" data-todo-do="edit-block">${esc(task.text)}${lengthTape(block)}</button>
+    <small class="hours">${about}${task.note ? icon('note', 'mark') : ''}${treats(block, day, 'small')}</small>
     ${isNow || !hasLength(block) ? '' : `<ul class="todos">${inside.map((item) => row(item, at)).join('')}</ul>${!isDone && !isOver ? addForm(day, `Add to ${esc(task.text)}`, task.id) : ''}`}</li>`;
 }
 /** A to-do that has a time. */
@@ -148,7 +148,7 @@ function nowPart(at, blocks, events, items, now, current) {
   const title = shown ? esc(shown.task.text) : isFocus ? FOCUS : 'Free time';
   const about = shown ? hours(shown) : next ? `until ${showTime(next.start)}` : '';
   const done = treats(current, day);
-  return `<section class="now-sheet now-part" ${current ? `data-id="${current.task.id}" data-day="${day}" data-drop="${day}" data-block="${current.task.id}"` : ''}><header>${current ? tickBox(current, at) : ''}<h2>${title}</h2><span class="sub">${about}</span></header>
+  return `<section class="now-sheet now-part" ${current ? `data-id="${current.task.id}" data-day="${day}" data-drop="${day}" data-block="${current.task.id}"` : ''}><header class="${tint(current?.category)}">${current ? tickBox(current, at) : ''}<h2>${title}</h2><span class="sub">${about}</span>${current ? lengthTape(current) : ''}</header>
     <div class="clock">${ring(part, now ? isRest(now) : !current || current.isDone)}<div><p class="doing">${words}</p>${clock ? `<div class="time">${clock}</div>` : ''}${done ? `<p class="treat-line">${done}</p>` : ''}</div></div>
     <div class="buttons">${buttons}</div>
     ${leftOver(blocks, items, isFocus ? now.block : null)}

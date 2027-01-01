@@ -1,18 +1,17 @@
 // The screens of the to-dos as HTML. todo-ui.js puts them on the page and does what their buttons say.
-import { SHORT_DAY, addDays, daysInMonth, monthKey, monthName, showDay, sinceMonday, today, weekOf, yearOf } from './dates.js';
+import { SHORT_DAY, addDays, daysInMonth, monthKey, monthName, monthOf, showDay, sinceMonday, today, weekOf, yearOf } from './dates.js';
 import { empty, esc, plural } from './parts.js';
 import * as data from './todo-data.js';
 import { ICON, ICON_PATH, iconOf } from './todo-icons.js';
 import { isAllDay, isBlock, isEvent, toMinutes } from './todo-list.js';
 import { FILTER, MAX_LETTERS, PERIOD } from './todo-rules.js';
-import { daysInARow, statsOf } from './todo-stats.js';
+import { daysInARow, periodBefore, statsOf } from './todo-stats.js';
 
 const MAX_SNACKS = 8; // more would not fit beside a title
 const FEW_SNACKS = 3; // on a day of the month or the week on a phone
 const WEEK_SNACKS = 5;
 const MAX_LINES = 6; // events, to-dos and time blocks in one day of the month, more than fit. The last one fades out
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const NO_BREAK = '\u00a0'; // a space where a line does not end
 const DAY_AND_MONTH = { month: 'short', day: 'numeric' };
 
 const SIGN = {
@@ -65,12 +64,17 @@ export const keyOf = ({ task, day }) => `${task.id}:${day ?? ''}`;
 const CLOCK = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
 /** Minutes since midnight as text: 930 -> "3:30 PM" */
 export const showTime = (minutes) => CLOCK.format(Date.UTC(2000, 0, 1, 0, minutes));
-/** The time of an event: "3:30 – 5:00 PM". A block also says how long it is: "3:30 – 5:00 PM · 1 h 30 min" */
-export function hours({ task, start, end }) {
+/** The time of an event or a block: "3:30 – 5:00 PM" */
+export function hours({ start, end }) {
   if (start === null) return 'All day';
   if (start === end) return showTime(start);
   const [from, to] = [showTime(start), showTime(end)];
-  return `${from.slice(-2) === to.slice(-2) ? from.slice(0, -3) : from} – ${to}${isBlock(task) ? ` · ${showLength(end - start).replaceAll(' ', NO_BREAK)}` : ''}`;
+  return `${from.slice(-2) === to.slice(-2) ? from.slice(0, -3) : from} – ${to}`;
+}
+/** The paper tape on the top right corner of a block that says how long it is: "1h 30m". A block without an end has none. */
+export function lengthTape({ start, end }) {
+  if (start === end) return '';
+  return `<span class="length" role="img" aria-label="${showLength(end - start)}">${shortLength(end - start)}</span>`;
 }
 
 /** The box that ticks a to-do or a block. */
@@ -181,7 +185,7 @@ export const quick = (day, label, block = undefined) => `<form class="quick" dat
 function planLine(item, at) {
   const { task, day, category, isDone } = item;
   const [cls, sign, action] = isEvent(task) ? ['event', eventSign(item), 'edit-event'] : [isDone ? 'done' : '', tickBox(item, at), 'edit-block'];
-  return `<li class="${cls} ${tint(category)}" data-id="${task.id}" data-day="${day}">${sign}<button class="what" data-todo-do="${action}" data-key="edit:${keyOf(item)}">${esc(task.text)}<small>${hours(item)}${marksOf(task)}</small></button></li>`;
+  return `<li class="${cls} ${tint(category)}" data-id="${task.id}" data-day="${day}">${sign}<button class="what" data-todo-do="${action}" data-key="edit:${keyOf(item)}">${esc(task.text)}<small>${hours(item)}${marksOf(task)}</small>${isBlock(task) ? lengthTape(item) : ''}</button></li>`;
 }
 /** The names of the events of a day, for the calendar of the diary. */
 export const eventNames = (day) => data.todos().events(day).map((event) => `<span class="${tint(event.category)}">${smallSign(event)}${esc(event.task.text)}</span>`).join('');
@@ -242,12 +246,50 @@ const barNames = {
 const FEW_BARS = 7; // up to this many bars have their numbers on top
 const percent = (part, whole) => (whole ? Math.round((part / whole) * 100) : 0);
 
-function barChart(bars, period) {
-  const most = Math.max(1, ...bars.map((bar) => bar.planned));
-  return `<ol class="bars ${bars.length > FEW_BARS ? 'many' : ''}">${bars.map(({ key, planned, done }) => {
-    const [short, full] = barNames[period](key);
-    return `<li tabindex="0"><span class="column" style="--planned: ${percent(planned, most)}%; --done: ${percent(done, planned)}%">${bars.length <= FEW_BARS && planned ? `<b>${done}/${planned}</b>` : ''}<i class="${planned && done === planned ? 'full' : ''}"></i></span><small aria-hidden="true">${short}</small><span class="tip"><strong>${full}</strong>${planned ? `${done} of ${planned} done` : 'Nothing planned'}</span></li>`;
+/** `look` says for a bar: { height, part, label, words, isFull }. `height` and `part`, the strong part of it, are percent. */
+function barChart(bars, period, look) {
+  return `<ol class="bars ${bars.length > FEW_BARS ? 'many' : ''}">${bars.map((bar) => {
+    const [short, full] = barNames[period](bar.key);
+    const { height, part, label, words, isFull } = look(bar);
+    return `<li tabindex="0"><span class="column" style="--planned: ${height}%; --done: ${part}%">${bars.length <= FEW_BARS && label ? `<b>${label}</b>` : ''}<i class="${isFull ? 'full' : ''}"></i></span><small aria-hidden="true">${short}</small><span class="tip"><strong>${full}</strong>${words}</span></li>`;
   }).join('')}</ol>`;
+}
+function doneChart(bars, period) {
+  const most = Math.max(...bars.map((bar) => bar.planned));
+  return barChart(bars, period, ({ planned, done }) => ({
+    height: percent(planned, most), part: percent(done, planned), label: planned ? `${done}/${planned}` : '', words: planned ? `${done} of ${planned} done` : 'Nothing planned', isFull: planned > 0 && done === planned,
+  }));
+}
+function focusChart(bars, period) {
+  const most = Math.max(...bars.map((bar) => bar.minutes));
+  return barChart(bars, period, ({ minutes }) => ({ height: percent(minutes, most), part: 100, label: minutes ? shortLength(minutes) : '', words: minutes ? `${showLength(minutes)} of focus` : 'No focus time', isFull: false }));
+}
+
+const WEEK_DAYS = 7;
+const HALF_YEAR = '07-01'; // the first day of the second half
+const LEVELS = 4; // how many strengths the color of a day with something done can have
+const PALEST = 10; // percent of the color on a day with nothing done
+const strength = (level) => PALEST + (level / LEVELS) * (100 - PALEST);
+const EDGE_WEEKS = 8; // so close to the side of a half the words of a day open to the other side
+const MAX_WEEKS = 28; // in one half of a year
+/** A year with one square for each day, in two halves. The columns are weeks, and Monday is on top. The more is done on a day, the stronger its color. */
+function yearSquares(days, now) {
+  const most = Math.max(...days.map((one) => one.done));
+  const half = (own) => {
+    const start = sinceMonday(own[0].day);
+    const week = (i) => Math.floor((start + i) / WEEK_DAYS) + 1;
+    const months = own.map(({ day }, i) => (day.endsWith('-01') ? `<small style="grid-column: ${week(i)}">${monthName(monthOf(day), 'short')}</small>` : '')).join('');
+    const squares = own.map(({ day, done, minutes }, i) => {
+      const side = week(i) <= EDGE_WEEKS ? 'from-left' : week(i) > MAX_WEEKS - EDGE_WEEKS ? 'from-right' : '';
+      const words = [done ? `${done} done` : 'Nothing done', minutes ? `${showLength(minutes)} of focus` : ''].filter(Boolean).join(' · ');
+      return `<li tabindex="-1" class="${side} ${day === now ? 'today' : ''} ${day > now ? 'later' : ''}" style="--strength: ${strength(done ? Math.ceil((done / most) * LEVELS) : 0)}%${i ? '' : `; grid-row: ${start + 1}`}"><span class="tip"><strong>${showDay(day, SHORT_DAY)}</strong>${words}</span></li>`;
+    }).join('');
+    return `<div><p>${months}</p><ol>${squares}</ol></div>`;
+  };
+  const isFirst = ({ day }) => day.slice(5) < HALF_YEAR;
+  const busy = days.filter((one) => one.done);
+  return `<div class="squares" role="img" aria-label="${busy.reduce((sum, one) => sum + one.done, 0)} done on ${plural(busy.length, 'day')}">${half(days.filter(isFirst))}${half(days.filter((one) => !isFirst(one)))}</div>
+    <p class="key levels" aria-hidden="true">less${Array.from({ length: LEVELS + 1 }, (_, level) => `<i style="--strength: ${strength(level)}%"></i>`).join('')}more</p>`;
 }
 const line = (name, { planned, done }) => `<li><span class="name">${name}</span><span class="track" aria-hidden="true"><i style="width: ${percent(done, planned)}%"></i></span><small>${done} of ${planned}</small></li>`;
 /** Minutes as text: 80 -> "1 h 20 min" */
@@ -255,24 +297,54 @@ export function showLength(minutes) {
   const [hours, rest] = [Math.floor(minutes / 60), minutes % 60];
   return [hours ? `${hours} h` : '', rest || !hours ? `${rest} min` : ''].filter(Boolean).join(' ');
 }
-const tile = (number, name, about = '') => `<div class="tile"><b>${number}</b><span>${name}</span>${about ? `<small>${about}</small>` : ''}</div>`;
+/** Minutes as short text: 80 -> "1h 20m" */
+const shortLength = (minutes) => showLength(minutes).replace(' h', 'h').replace(' min', 'm');
+const tile = (number, name, about, change = '') => `<div class="tile"><b>${number}</b><span>${name}</span><small>${about}</small>${change ? `<small class="change">${change}</small>` : ''}</div>`;
+/** How a number changed: "2 more than the week before". `show` writes the number, and `less` is the word for a smaller one. */
+function changeOf(now, then, name, show = String, less = 'fewer') {
+  if (now === then) return `the same as ${name}`;
+  return `${show(Math.abs(now - then))} ${now > then ? 'more' : less} than ${name}`;
+}
 
 export function stats(at) {
   const list = data.todos();
   const now = today();
   const { period } = at;
-  const numbers = statsOf(list, period, at.period === PERIOD.ALL ? now : at.anchor, now, (item) => shown([item], at).length > 0);
+  const isShown = (item) => shown([item], at).length > 0;
+  const numbers = statsOf(list, period, period === PERIOD.ALL ? now : at.anchor, now, isShown);
+  const { focus, planned, done } = numbers;
+  const before = periodBefore(period, at.anchor, now);
+  const old = before && statsOf(list, period, before.day, before.until, isShown);
+  const hasOld = old && (old.planned || old.focus.count);
+  const word = PERIOD_NAME[period].toLowerCase();
+  const compare = (number, then, ...how) => (hasOld ? changeOf(number, then, before.isRunning ? `by this day last ${word}` : `the ${word} before`, ...how) : '');
   const inARow = daysInARow(list, now);
   const card = (title, inner) => `<section class="card"><h2>${title}</h2>${inner}</section>`;
-  const names = Map.groupBy(numbers.pomodoros, ({ key }) => list.nameOf(key) || 'Something else');
-  const longest = Math.max(...numbers.pomodoros.map((one) => one.minutes));
-  const focus = [...names].map(([name, own]) => { const [count, minutes] = ['count', 'minutes'].map((what) => own.reduce((sum, one) => sum + one[what], 0)); return `<li><span class="name">${esc(name)}</span><span class="track" aria-hidden="true"><i style="width: ${percent(minutes, longest)}%"></i></span><small title="${plural(count, 'Pomodoro')}">${showLength(minutes)}</small></li>`; });
-  const blocks = `${numbers.blocks.length ? card('Time blocks', `<ul class="lines">${numbers.blocks.map(({ key, ...count }) => line(esc(key.text), count)).join('')}</ul>`) : ''}${focus.length ? card('Pomodoros', `<ul class="lines">${focus.join('')}</ul>`) : ''}`;
+
+  const tiles = [
+    focus.count || old?.focus.count ? tile(shortLength(focus.minutes), 'of focus', plural(focus.count, 'Pomodoro'), compare(focus.minutes, old?.focus.minutes, showLength, 'less')) : '',
+    ...(planned ? [
+      tile(done, 'done', `of ${planned} planned, ${percent(done, planned)}%`, compare(done, old?.done)),
+      tile(inARow, inARow === 1 ? 'day in a row' : 'days in a row', 'with something done, up to now'),
+      tile(numbers.fullDays, numbers.fullDays === 1 ? 'full day' : 'full days', 'with everything done', compare(numbers.fullDays, old?.fullDays)),
+      tile(numbers.bestWeekday === null ? '–' : WEEKDAYS[numbers.bestWeekday], numbers.bestWeekday === null ? 'no best day yet' : 'is your best day', 'the day with the most done'),
+    ] : []),
+  ].join('');
+  const charts = `${focus.count ? card('Focus', focusChart(numbers.bars, period)) : ''}${planned ? card('Done', `${doneChart(numbers.bars, period)}<p class="key"><span class="k-done">done</span><span class="k-planned">planned</span></p>`) : ''}`;
+  const squares = period === PERIOD.YEAR && planned ? card('Every day of the year', yearSquares(numbers.days, now)) : '';
+
+  const sumOf = (own, what) => own.reduce((sum, one) => sum + one[what], 0);
+  const names = [...Map.groupBy(numbers.pomodoros, ({ key }) => list.nameOf(key) || 'Something else')].map(([name, own]) => ({ name, count: sumOf(own, 'count'), minutes: sumOf(own, 'minutes') })).sort((a, b) => b.minutes - a.minutes);
+  const pomodoros = names.map(({ name, count, minutes }) => `<li><span class="name">${esc(name)}<small title="${plural(count, 'Pomodoro')}">×${count}</small></span><span class="track" aria-hidden="true"><i style="width: ${percent(minutes, names[0].minutes)}%"></i></span><small>${shortLength(minutes)}</small></li>`);
+  const groups = [
+    planned ? card('Categories', `<ul class="lines">${numbers.categories.map(({ key, ...count }) => line(`${badge(key)}${key ? esc(key.name) : 'No category'}`, count)).join('')}</ul>${list.categories.length ? '' : '<button class="link" data-todo-do="categories">Make categories</button>'}`) : '',
+    numbers.repeating.length ? card('What repeats', `<ul class="lines">${numbers.repeating.map(({ key, ...count }) => line(esc(key.text), count)).join('')}</ul>`) : '',
+    numbers.blocks.length ? card('Time blocks', `<ul class="lines">${numbers.blocks.map(({ key, ...count }) => line(esc(key.text), count)).join('')}</ul>`) : '',
+    pomodoros.length ? card('Pomodoros', `<ul class="lines">${pomodoros.join('')}</ul>`) : '',
+  ].join('');
+  const cards = (inner) => (inner ? `<div class="cards">${inner}</div>` : '');
   return `<div class="page stats-page"><div class="top"><h1>${periodTitle(period, at.anchor)}</h1>${filterField(at)}
       <div class="periods" role="group" aria-label="How long">${Object.values(PERIOD).map((one) => `<button data-todo-do="period" data-period="${one}" aria-pressed="${one === period}">${PERIOD_NAME[one]}</button>`).join('')}</div>
       ${period === PERIOD.ALL ? '' : `${step('back', 'step-period', 'Before')}${step('next', 'step-period', 'After')}`}</div>
-    ${numbers.planned ? `<div class="tiles">${tile(numbers.done, 'done', `of ${numbers.planned} planned, ${percent(numbers.done, numbers.planned)}%`)}${tile(inARow, inARow === 1 ? 'day in a row' : 'days in a row', 'with something done, up to now')}${tile(numbers.fullDays, numbers.fullDays === 1 ? 'full day' : 'full days', 'with everything done')}${tile(numbers.bestWeekday === null ? '–' : WEEKDAYS[numbers.bestWeekday], numbers.bestWeekday === null ? 'no best day yet' : 'is your best day', 'the day with the most done')}</div>
-    ${card('Done', `${barChart(numbers.bars, period)}<p class="key"><span class="k-done">done</span><span class="k-planned">planned</span></p>`)}
-    <div class="cards">${card('Categories', `<ul class="lines">${numbers.categories.map(({ key, ...count }) => line(`${badge(key)}${key ? esc(key.name) : 'No category'}`, count)).join('')}</ul>${list.categories.length ? '' : '<button class="link" data-todo-do="categories">Make categories</button>'}`)}
-      ${numbers.repeating.length ? card('What repeats', `<ul class="lines">${numbers.repeating.map(({ key, ...count }) => line(esc(key.text), count)).join('')}</ul>`) : ''}</div>` : blocks ? '' : empty('Nothing here yet. Tick off a to-do, and it is counted.')}${blocks ? `<div class="cards">${blocks}</div>` : ''}</div>`;
+    ${tiles ? `<div class="tiles">${tiles}</div>` : ''}${cards(charts)}${squares}${cards(groups)}${tiles || groups ? '' : empty('Nothing here yet. Tick off a to-do, and it is counted.')}</div>`;
 }

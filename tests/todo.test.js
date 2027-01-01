@@ -6,7 +6,7 @@ import { PERIOD, REPEAT, STATE, colorOf } from '../app/todo-rules.js';
 import { blockAt, breakAfter } from '../app/plan.js';
 import { comesOn, createList, firstDayOf, isSameRepeat, toMinutes, toTime } from '../app/todo-list.js';
 import { ICON, ICON_PATH, iconOf, ownColor } from '../app/todo-icons.js';
-import { daysInARow, partsOf, statsOf, stepPeriod, timesInARow } from '../app/todo-stats.js';
+import { daysInARow, partsOf, periodBefore, statsOf, stepPeriod, timesInARow } from '../app/todo-stats.js';
 
 const MONDAY = '2026-12-28';
 const TODAY = '2026-12-30';
@@ -107,6 +107,16 @@ test('steps to the period before and after', () => {
   assert.equal(stepPeriod(PERIOD.MONTH, '2026-01-31', 1), '2026-02-01');
   assert.equal(stepPeriod(PERIOD.YEAR, TODAY, -1), '2025-12-01');
 });
+test('the period before counts only as far as this one has come', () => {
+  const before = (...args) => { const { day, until, isRunning } = periodBefore(...args); return [day, until, isRunning]; };
+  assert.deepEqual(before(PERIOD.WEEK, TODAY, TODAY), ['2026-12-23', '2026-12-23', true]);
+  assert.deepEqual(before(PERIOD.WEEK, '2027-01-02', '2027-01-03'), ['2026-12-26', '2026-12-27', false], 'on Sunday the week is complete');
+  assert.deepEqual(before(PERIOD.WEEK, '2026-12-16', TODAY), ['2026-12-09', '2026-12-13', false]);
+  assert.deepEqual(before(PERIOD.MONTH, '2027-03-30', '2027-03-30'), ['2027-02-01', '2027-02-28', true], 'a shorter month');
+  assert.deepEqual(before(PERIOD.MONTH, '2026-11-05', TODAY), ['2026-10-01', '2026-10-31', false]);
+  assert.deepEqual(before(PERIOD.YEAR, '2028-02-29', '2028-02-29'), ['2027-02-01', '2027-02-28', true], 'February 29');
+  assert.deepEqual([periodBefore(PERIOD.ALL, TODAY, TODAY), periodBefore(PERIOD.WEEK, '2027-01-06', TODAY)], [null, null]);
+});
 test('statistics count up to today, and a to-do without a day on the day it was done', () => {
   const again = task({ repeat: REPEAT.DAY, day: MONDAY });
   const list = listOf([again, task({ day: MONDAY, done_on: MONDAY }), task({ day: '2027-01-01' }), task({ day: null, done_on: '2026-12-29' }), task({ day: null })], [mark(again, MONDAY, STATE.DONE), mark(again, TODAY, STATE.DONE)]);
@@ -164,6 +174,19 @@ test('blocks and Pomodoros have their own statistics', () => {
   assert.deepEqual([stats.planned, stats.done, stats.repeating.length], [1, 1, 0]);
   assert.deepEqual(stats.blocks.map(({ key, planned, done }) => [key.text, done, planned]), [['Study', 1, 3]]);
   assert.deepEqual(stats.pomodoros, [{ key: study.id, count: 2, minutes: 50 }, { key: null, count: 1, minutes: 25 }]);
+});
+test('the focus time of each day, and of one category', () => {
+  const [study, work] = [{ id: 'study', name: 'Study', position: 1 }, { id: 'work', name: 'Work', position: 2 }];
+  const reading = block('Reading', '15:30', '17:00', { repeat: REPEAT.DAY, day: MONDAY, category_id: study.id });
+  const report = task({ category_id: work.id });
+  const pomodoro = (day, block_id, task_id) => ({ id: `p${++count}`, day, minutes: 25, block_id, task_id });
+  const list = listOf([reading, report], [], [study, work], [pomodoro(MONDAY, reading.id, report.id), pomodoro(TODAY, reading.id, null), pomodoro(TODAY, null, report.id), pomodoro(TODAY, null, null)]);
+  const focusOf = (id) => { const { focus } = statsOf(list, PERIOD.WEEK, TODAY, TODAY, (item) => (item.category?.id ?? null) === id); return [focus.count, focus.minutes]; };
+  assert.deepEqual([study.id, work.id, null].map(focusOf), [[2, 50], [1, 25], [1, 25]], 'the block comes before the to-do');
+  const stats = statsOf(list, PERIOD.WEEK, TODAY, TODAY);
+  assert.deepEqual([stats.focus, stats.bars.map((bar) => bar.minutes)], [{ count: 4, minutes: 100 }, [25, 0, 75, 0, 0, 0, 0]]);
+  assert.deepEqual(stats.days.find(({ day }) => day === TODAY), { day: TODAY, done: 0, minutes: 75 });
+  assert.equal(statsOf(list, PERIOD.YEAR, TODAY, TODAY).days.length, 365);
 });
 test('times in a row leave out the days without the block, and today until it is over', () => {
   const run = block('Workout', '18:00', '20:00', { repeat: REPEAT.WEEKDAY, day: '2026-12-21' });

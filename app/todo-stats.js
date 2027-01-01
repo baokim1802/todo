@@ -29,6 +29,24 @@ export function stepPeriod(period, day, step) {
   return `${addMonths(monthKey(day), period === PERIOD.MONTH ? step : MONTHS * step)}-01`;
 }
 
+/**
+ * The period before, to compare with: { day, until, isRunning }. While a period still runs, only the same part of the one before counts,
+ * like Monday to Wednesday, and `until` is the last day of it. Null for all years and for a period that is still to come.
+ */
+export function periodBefore(period, day, today) {
+  if (period === PERIOD.ALL) return null;
+  const parts = partsOf(period, day);
+  if (today < parts[0].from) return null;
+  const before = stepPeriod(period, day, -1);
+  if (today >= parts.at(-1).to) return { day: before, until: partsOf(period, before).at(-1).to, isRunning: false };
+  const same = stepPeriod(period, today, -1);
+  if (period === PERIOD.WEEK) return { day: before, until: same, isRunning: true };
+  const last = lastOf(monthKey(same)); // the month before can be shorter
+  const sameDay = `${monthKey(same)}${today.slice(7)}`;
+  return { day: before, until: sameDay < last ? sameDay : last, isRunning: true };
+}
+
+const minutesOf = (pomodoros) => pomodoros.reduce((sum, one) => sum + one.minutes, 0);
 const count = (items) => ({ planned: items.length, done: items.filter((item) => item.isDone).length });
 const groups = (items, keyOf) => [...Map.groupBy(items, keyOf)].map(([key, own]) => ({ key, ...count(own) }));
 const byPlanned = (a, b) => b.planned - a.planned;
@@ -43,23 +61,32 @@ export function statsOf(list, period, day, today, isShown = () => true) {
   const past = [];
   const blocks = [];
   const pomodoros = [];
+  const days = [];
   let fullDays = 0;
   const bars = partsOf(period, day, list.firstDay()).map(({ key, from, to }) => {
+    const focus = [];
     const items = daysFrom(from, to).flatMap((one) => {
       const own = itemsOn(one);
+      const ownFocus = list.pomodoros(one).filter(isShown);
+      focus.push(...ownFocus);
+      days.push({ day: one, done: count(own).done, minutes: minutesOf(ownFocus) });
       if (one <= today) {
         past.push(...own.map((item) => ({ ...item, on: one })));
         blocks.push(...list.blocks(one).filter(isShown));
-        pomodoros.push(...list.pomodoros(one));
+        pomodoros.push(...ownFocus);
         if (own.length && own.every((item) => item.isDone)) fullDays++;
       }
       return own;
     });
-    return { key, ...count(items) };
+    return { key, ...count(items), minutes: minutesOf(focus) };
   });
   const weekdays = groups(past.filter((item) => item.isDone), (item) => weekdayOf(item.on)).sort((a, b) => b.done - a.done);
   return {
     ...count(past), bars, fullDays,
+    /** Every day of the period: { day, done, minutes }. `minutes` is the time of its Pomodoros. */
+    days,
+    /** All Pomodoros together: { count, minutes } */
+    focus: { count: pomodoros.length, minutes: minutesOf(pomodoros) },
     /** The weekday with the most done, as a number from 0 for Sunday, or null. */
     bestWeekday: weekdays[0]?.key ?? null,
     categories: groups(past, (item) => item.category).sort(byPlanned),
@@ -67,7 +94,7 @@ export function statsOf(list, period, day, today, isShown = () => true) {
     /** The time blocks. They do not count in the numbers above. */
     blocks: groups(blocks, (item) => item.task).sort(byPlanned),
     /** How many Pomodoros there were in each block, and their minutes: { key, count, minutes }. `key` is the id of the block, or null. */
-    pomodoros: [...Map.groupBy(pomodoros, (one) => one.block_id)].map(([key, own]) => ({ key, count: own.length, minutes: own.reduce((sum, one) => sum + one.minutes, 0) })).sort((a, b) => b.minutes - a.minutes),
+    pomodoros: [...Map.groupBy(pomodoros, (one) => one.block_id)].map(([key, own]) => ({ key, count: own.length, minutes: minutesOf(own) })).sort((a, b) => b.minutes - a.minutes),
   };
 }
 

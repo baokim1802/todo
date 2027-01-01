@@ -80,6 +80,8 @@ export function createList(tasks, marks, categories, pomodoros = []) {
   const byId = new Map(here.map((task) => [task.id, task]));
   const pomodorosByDay = Map.groupBy(pomodoros, (one) => one.day);
 
+  const categoryOf = (task) => known.get(task?.category_id) ?? null;
+
   const isOn = (task, day) => (task.repeat ? comesOn(task, day) && stateOf(task, day) !== STATE.SKIPPED : task.day === day);
   /** The block of a to-do. A block that is not on this day any more does not count. */
   function blockOf(task, day) {
@@ -100,7 +102,7 @@ export function createList(tasks, marks, categories, pomodoros = []) {
     return isBlock(task) ? timesOf(task, day) : { block: blockOf(task, day) };
   }
   const toItem = (task, day) => ({
-    task, day, isDone: task.repeat ? stateOf(task, day) === STATE.DONE : Boolean(task.done_on), category: known.get(task.category_id) ?? null, ...ownPart(task, day),
+    task, day, isDone: task.repeat ? stateOf(task, day) === STATE.DONE : Boolean(task.done_on), category: categoryOf(task), ...ownPart(task, day),
   });
   const allOn = (day) => [...(byDay.get(day) ?? []), ...repeating.filter((task) => isOn(task, day))];
 
@@ -114,8 +116,8 @@ export function createList(tasks, marks, categories, pomodoros = []) {
     blocks: (day) => allOn(day).filter(isBlock).map((task) => toItem(task, day)).sort((a, b) => a.start - b.start || a.end - b.end || byPosition(a.task, b.task)),
     /** The events of a day: first those for the whole day, then the others in the order of their time. */
     events: (day) => allOn(day).filter(isEvent).map((task) => toItem(task, day)).sort((a, b) => isAllDay(b) - isAllDay(a) || a.start - b.start || byPosition(a.task, b.task)),
-    /** The Pomodoros that were finished on a day. */
-    pomodoros: (day) => pomodorosByDay.get(day) ?? [],
+    /** The Pomodoros that were finished on a day. Their category is the one of their block, or else the one of their to-do. */
+    pomodoros: (day) => (pomodorosByDay.get(day) ?? []).map((one) => ({ ...one, category: categoryOf(byId.get(one.block_id)) ?? categoryOf(byId.get(one.task_id)) })),
     inbox: () => (byDay.get(null) ?? []).map((task) => toItem(task, null)),
     /** The single to-dos from before a day that are not done, oldest first. */
     leftBefore: (day) => single.filter((task) => task.day && task.day < day && !task.done_on && !isBlock(task) && !isEvent(task)).sort((a, b) => a.day.localeCompare(b.day) || byPosition(a, b)).map((task) => toItem(task, task.day)),
