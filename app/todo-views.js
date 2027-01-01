@@ -3,8 +3,8 @@ import { SHORT_DAY, addDays, daysInMonth, monthKey, monthName, monthOf, showDay,
 import { empty, esc, plural } from './parts.js';
 import * as data from './todo-data.js';
 import { ICON, ICON_PATH, iconOf } from './todo-icons.js';
-import { isAllDay, isBlock, isEvent, toMinutes } from './todo-list.js';
-import { FILTER, MAX_LETTERS, PERIOD } from './todo-rules.js';
+import { goalStart, isAllDay, isBlock, isEvent, toMinutes } from './todo-list.js';
+import { FILTER, GOAL, MAX_LETTERS, PERIOD } from './todo-rules.js';
 import { daysInARow, periodBefore, statsOf } from './todo-stats.js';
 
 const MAX_SNACKS = 8; // more would not fit beside a title
@@ -13,6 +13,7 @@ const WEEK_SNACKS = 5;
 const MAX_LINES = 6; // events, to-dos and time blocks in one day of the month, more than fit. The last one fades out
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const DAY_AND_MONTH = { month: 'short', day: 'numeric' };
+const WEEK_DAYS = 7;
 
 const SIGN = {
   back: 'M10 2 4 8l6 6', next: 'm6 2 6 6-6 6',
@@ -86,7 +87,7 @@ const marksOf = (task) => `${task.repeat ? icon('again', 'mark') : ''}${task.not
 /** One to-do: the box to tick, and its words, which open it. `at.popped` is the one that was ticked just now. `after` is HTML for the end of the line. */
 export function row(item, at, { withDay = false, withCategory = false, after = '', cls = '' } = {}) {
   const { task, day, isDone, category } = item;
-  const about = [withDay ? showDay(day, yearOf(day) === yearOf(today()) ? { weekday: 'short', ...DAY_AND_MONTH } : SHORT_DAY) : '', task.time ? showTime(toMinutes(task.time)) : ''].filter(Boolean).join(', ');
+  const about = [withDay && day ? showDay(day, yearOf(day) === yearOf(today()) ? { weekday: 'short', ...DAY_AND_MONTH } : SHORT_DAY) : '', task.time ? showTime(toMinutes(task.time)) : ''].filter(Boolean).join(', ');
   const marks = marksOf(task);
   return `<li class="${isDone ? 'done' : ''} ${about ? 'timed' : ''} ${cls}" data-id="${task.id}" data-day="${day ?? ''}">
     ${tickBox(item, at)}
@@ -97,7 +98,8 @@ const rows = (items, at, options) => `<ul class="todos">${items.map((item) => ro
 
 /** With a `block`, which can be empty, the to-do goes into this block or into none, and the filter does not count. */
 const place = (day, block) => `data-day="${day ?? ''}" ${block === undefined ? '' : `data-block="${block}"`}`;
-export const addForm = (day, label = 'Add a to-do', block = undefined) => `<form class="add" data-todo-form="add" ${place(day, block)}><input name="text" data-key="add:${day ?? ''}:${block ?? ''}" placeholder="${label}" aria-label="${label}" maxlength="${MAX_LETTERS.TEXT}" autocomplete="off" enterkeyhint="done"></form>`;
+const addField = (where, key, label) => `<form class="add" data-todo-form="add" ${where}><input name="text" data-key="add:${key}" placeholder="${label}" aria-label="${label}" maxlength="${MAX_LETTERS.TEXT}" autocomplete="off" enterkeyhint="done"></form>`;
+export const addForm = (day, label = 'Add a to-do', block = undefined) => addField(place(day, block), `${day ?? ''}:${block ?? ''}`, label);
 const isAllDone = (items) => items.length > 0 && items.every((item) => item.isDone);
 const CHEER = '<p class="cheer">All done. Time for a snack!</p>';
 
@@ -105,6 +107,24 @@ const CHEER = '<p class="cheer">All done. Time for a snack!</p>';
 function nameOf(day, other) {
   const now = today();
   return { [now]: 'Today', [addDays(now, -1)]: 'Yesterday', [addDays(now, 1)]: 'Tomorrow' }[day] ?? other;
+}
+
+/** The name of the week or month of a goal, like "This week", "Week of January 4" or "January 2027". `from` is its first day. */
+export function goalName(goal, from) {
+  const now = goalStart(goal, today());
+  if (goal === GOAL.WEEK) return { [now]: 'This week', [addDays(now, -WEEK_DAYS)]: 'Last week', [addDays(now, WEEK_DAYS)]: 'Next week' }[from] ?? `Week of ${showDay(from, { month: 'long', day: 'numeric' })}`;
+  if (from === now) return 'This month';
+  return `${monthName(monthOf(from))}${yearOf(from) === yearOf(now) ? '' : ` ${yearOf(from)}`}`;
+}
+/** The goals of the week or month that a day is in. Without the filter all of them are there, for a screen where the filter cannot be seen. */
+export function goalsNote(goal, day, at, isFiltered = true) {
+  const from = goalStart(goal, day);
+  const pick = (items) => (isFiltered ? shown(items, at) : items);
+  const items = pick(data.todos().goals(goal, from));
+  const before = from === goalStart(goal, today()) ? pick(data.todos().goalsBefore(goal, from)) : [];
+  const where = `data-goal="${goal}" data-from="${from}"`;
+  return `<section class="note goals" data-drop="" ${where}><header><h3>${goalName(goal, from)}</h3><small>Goals</small>${snacks(items, MAX_SNACKS)}</header>${rows(items, at, { withDay: true })}
+    ${before.length ? `<p class="goals-before">Not done before: ${before.map(({ task }) => esc(task.text)).join(', ')} <button class="link" data-todo-do="move-goals" data-ids="${before.map(({ task }) => task.id).join(' ')}">Move ${before.length === 1 ? 'it' : 'them'} here</button></p>` : ''}${addField(`${place(null, isFiltered ? undefined : '')} ${where}`, `goal:${goal}`, 'Add a goal')}</section>`;
 }
 
 /** The choice of a category, or a button to make the first one. */
@@ -161,7 +181,7 @@ function wideWeek(at) {
     return `<section class="note ${day === now ? 'now' : ''} ${isAllDone(items) ? 'all-done' : ''}" data-drop="${day}" aria-label="${showDay(day)}"><div class="lists" data-keep="${day}">${planLines(plannedOn(day, at), at)}${rows(items, at)}</div>${hasLeft ? `<button class="link" data-todo-do="move-day" data-day="${day}">Move to today</button>` : ''}${day < now ? '' : addForm(day)}</section>`;
   };
   return `<div class="page seven"><div class="top"><h1>${weekTitle(days)}</h1>${filterField(at)}${hideBlocks(at)}${newEvent(at.day, 'btn')}${links(at)}${isThisWeek ? '' : '<button class="btn" data-todo-do="to-today">This week</button>'}${step('back', 'step-week', 'The week before')}${step('next', 'step-week', 'The week after')}</div>
-    ${isThisWeek ? leftNotice(shown(data.todos().leftBefore(days[0]), at), days[0]) : ''}${strip(at.day, now, at, WEEK_SNACKS)}<div class="days">${days.map(note).join('')}</div></div>`;
+    ${isThisWeek ? leftNotice(shown(data.todos().leftBefore(days[0]), at), days[0]) : ''}${strip(at.day, now, at, WEEK_SNACKS)}${goalsNote(GOAL.WEEK, at.day, at)}<div class="days">${days.map(note).join('')}</div></div>`;
 }
 
 /** A phone shows one day, with the week on top. */
@@ -173,7 +193,7 @@ function oneDay(at) {
   const next = addDays(day, 1);
   return `<div class="page one-day"><div class="top"><h1>${showDay(day, { weekday: 'short', month: 'long', day: 'numeric' })}</h1>${day === now ? '' : '<button class="link" data-todo-do="to-today">Today</button>'}${step('back', 'step-week', 'The week before')}${step('next', 'step-week', 'The week after')}</div>
     <div class="tools-row">${filterField(at)}${hideBlocks(at)}${links(at)}</div>${strip(day, day, at, FEW_SNACKS)}
-    ${daySheet(day, items, at)}
+    ${daySheet(day, items, at)}${goalsNote(GOAL.WEEK, day, at)}
     ${left.length ? `<section class="note"><header><h3>Left from before</h3></header>${rows(left, at, { withDay: true })}<button class="link" data-todo-do="move-left" data-before="${now}">Move all to today</button></section>` : ''}
     <section class="note" data-drop="${next}"><header><h3>${nameOf(next, showDay(next, { weekday: 'long' }))}</h3><small>${showDay(next, { weekday: 'short', ...DAY_AND_MONTH })}</small></header>${planLines(plannedOn(next, at), at)}${rows(shown(data.todos().on(next), at), at)}${addForm(next)}</section>
     ${quick(day, 'Add a to-do')}</div>`;
@@ -213,7 +233,7 @@ export function month(at) {
   const days = Array.from({ length: daysInMonth(year, number) }, (_, i) => `${key}-${String(i + 1).padStart(2, '0')}`);
   return `<div class="page month-page"><div class="month-side"><div class="top"><h1>${monthName(number)} ${year}</h1>${at.switcher(key)}${filterField(at)}${hideBlocks(at)}${key === monthKey(today()) ? '' : '<button class="btn" data-todo-do="to-today">Today</button>'}${step('back', 'step-month', 'The month before')}${step('next', 'step-month', 'The month after')}</div>
     <div class="week-names">${weekOf(today()).map((day) => `<small>${showDay(day, { weekday: 'short' })}</small>`).join('')}</div><div class="cells">${'<i></i>'.repeat(sinceMonday(days[0]))}${days.map(cell).join('')}</div></div>
-    <div class="day-side" data-keep="beside:${at.day}"><p class="day-name">${showDay(at.day)}</p>${daySheet(at.day, shown(data.todos().on(at.day), at), at)}</div></div>`;
+    <div class="month-beside"><div class="day-side" data-keep="beside:${at.day}"><p class="day-name">${showDay(at.day)}</p>${daySheet(at.day, shown(data.todos().on(at.day), at), at)}</div>${goalsNote(GOAL.MONTH, `${key}-01`, at)}</div></div>`;
 }
 
 // ---------- the inbox ----------
@@ -265,7 +285,6 @@ function focusChart(bars, period) {
   return barChart(bars, period, ({ minutes }) => ({ height: percent(minutes, most), part: 100, label: minutes ? shortLength(minutes) : '', words: minutes ? `${showLength(minutes)} of focus` : 'No focus time', isFull: false }));
 }
 
-const WEEK_DAYS = 7;
 const HALF_YEAR = '07-01'; // the first day of the second half
 const LEVELS = 4; // how many strengths the color of a day with something done can have
 const PALEST = 10; // percent of the color on a day with nothing done

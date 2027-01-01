@@ -75,6 +75,13 @@ alter table public.todo_tasks add column if not exists is_event boolean not null
 alter table public.todo_tasks drop constraint if exists todo_tasks_event;
 alter table public.todo_tasks add  constraint todo_tasks_event check (not is_event or (day is not null and done_on is null and block_id is null and (time is null) = (minutes is null)));
 
+-- A goal of a week or a month is a to-do with the first day of its week (a Monday) or its month. It can have a day as well.
+alter table public.todo_tasks add column if not exists goal      text;
+alter table public.todo_tasks add column if not exists goal_from date;
+alter table public.todo_tasks drop constraint if exists todo_tasks_goal;
+alter table public.todo_tasks add  constraint todo_tasks_goal check ((goal is null) = (goal_from is null) and (goal is null or (repeat is null and minutes is null and not is_event
+  and ((goal = 'week' and extract(isodow from goal_from) = 1) or (goal = 'month' and extract(day from goal_from) = 1)))));
+
 -- What happened to a repeating to-do on one of its days.
 create table if not exists public.todo_marks (
   user_id    uuid not null default auth.uid() references auth.users on delete cascade,

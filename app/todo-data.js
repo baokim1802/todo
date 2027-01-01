@@ -4,7 +4,7 @@ import { openBoxes } from './boxes.js';
 import { addDays, today } from './dates.js';
 import { HTTP, isOffline } from './supa.js';
 import { createList, firstDayOf, isBlock, isSameRepeat, markKey } from './todo-list.js';
-import { STATE, TABLE, colorOf } from './todo-rules.js';
+import { NO_GOAL, STATE, TABLE, colorOf } from './todo-rules.js';
 
 const BOX = { ROWS: 'rows', WAITING: 'waiting', ABOUT: 'about' };
 const VERSION = 1;
@@ -192,7 +192,7 @@ async function change(table, row, patch) {
 let lastPosition = 0;
 /** A position after all others. */
 const atTheEnd = () => (lastPosition = Math.max(lastPosition + 1, Date.now()));
-const EMPTY = { note: '', day: null, time: null, category_id: null, repeat: null, every: null, weekdays: null, until: null, done_on: null, minutes: null, block_id: null, is_event: false, is_deleted: false };
+const EMPTY = { note: '', day: null, time: null, category_id: null, repeat: null, every: null, weekdays: null, until: null, done_on: null, minutes: null, block_id: null, is_event: false, ...NO_GOAL, is_deleted: false };
 
 /** Adds a to-do, a time block when it has `minutes`, or an event when it has `is_event`. One that repeats starts on the first day when it comes. */
 export async function addTask(values) {
@@ -205,7 +205,8 @@ export async function addTask(values) {
 const mark = (task, day, state) => change(TABLE.MARKS, { task_id: task.id, day }, { state });
 const doneOn = (isDone) => (isDone ? today() : null);
 
-export const add = (text, day, categoryId, blockId = null) => addTask({ text, day, category_id: categoryId, block_id: blockId });
+/** Adds a to-do with only its words. `goal` has the columns of a goal: { goal, goal_from }. */
+export const add = (text, day, categoryId, blockId = null, goal = NO_GOAL) => addTask({ text, day, category_id: categoryId, block_id: blockId, ...goal });
 
 export const tick = ({ task, day }, isDone) => (task.repeat ? mark(task, day, isDone ? STATE.DONE : STATE.OPEN) : change(TABLE.TASKS, task, { done_on: doneOn(isDone) }));
 
@@ -228,6 +229,9 @@ export function moveTo(item, day, blockId) {
   return item.task.repeat ? moveOne(item, day, atTheEnd(), blockId) : change(TABLE.TASKS, item.task, { day, position: atTheEnd(), ...inBlock(blockId) });
 }
 
+/** Moves a goal to the week or month that starts on `from`. A day before that is taken off. */
+export const moveGoal = ({ task, day }, from) => change(TABLE.TASKS, task, { goal_from: from, ...(day && day < from ? { day: null, block_id: null } : {}) });
+
 /** Gives a time block another time on this day only: "15:30" and its minutes. With null a repeating one gets its usual time back. */
 export function retime({ task, day, isDone }, time, minutes) {
   if (!task.repeat) return change(TABLE.TASKS, task, { time, minutes });
@@ -238,28 +242,32 @@ export function retime({ task, day, isDone }, time, minutes) {
 export const addPomodoro = ({ id, ...columns }) => change(TABLE.POMODOROS, { id }, columns);
 
 const CLOSE = 1e-4; // positions that are closer than this have no room between them
-/** Puts a to-do on a day between two others, `above` and `below`. Each can be null at an end of the list. `blockId` is like in moveTo. */
-export async function place(item, day, above, below, blockId) {
+/**
+ * Puts a to-do on a day between two others, `above` and `below`. Each can be null at an end of the list. `blockId` is like in moveTo.
+ * With `goal`, the columns { goal, goal_from }, the list is the one of these goals, and the to-do becomes one of them.
+ */
+export async function place(item, day, above, below, blockId, goal = null) {
   let position;
   if (!above && !below) position = item.task.position;
   else if (!above) position = below.task.position - 1;
   else if (!below) position = above.task.position + 1;
   else {
-    if (below.task.position - above.task.position < CLOSE) return spread(item, day, below, blockId);
+    if (below.task.position - above.task.position < CLOSE) return spread(item, day, below, blockId, goal);
     position = (above.task.position + below.task.position) / 2;
   }
   if (item.day !== day && item.task.repeat) return moveOne(item, day, position, blockId);
-  return change(TABLE.TASKS, item.task, { position, ...(item.day === day ? {} : { day }), ...inBlock(blockId) });
+  return change(TABLE.TASKS, item.task, { position, ...(item.day === day ? {} : { day }), ...inBlock(blockId), ...goal });
 }
 /** Numbers a whole list again, so there is room between its to-dos, and puts the item before `below`. */
-async function spread(item, day, below, blockId) {
-  const others = (day ? todos().on(day) : todos().inbox()).filter((one) => one.task.id !== item.task.id);
+async function spread(item, day, below, blockId, goal) {
+  const inList = goal ? todos().goals(goal.goal, goal.goal_from) : day ? todos().on(day) : todos().inbox();
+  const others = inList.filter((one) => one.task.id !== item.task.id);
   const from = others[0].task.position;
   await Promise.all(others.map(({ task }, i) => change(TABLE.TASKS, task, { position: from + 2 * i })));
   const at = others.findIndex((one) => one.task.id === below.task.id);
   const position = from + 2 * at - 1;
   if (item.day !== day && item.task.repeat) return moveOne(item, day, position, blockId);
-  return change(TABLE.TASKS, item.task, { day: item.task.repeat ? item.task.day : day, position, ...inBlock(blockId) });
+  return change(TABLE.TASKS, item.task, { day: item.task.repeat ? item.task.day : day, position, ...inBlock(blockId), ...goal });
 }
 
 /**

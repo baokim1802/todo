@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { addDays } from '../app/dates.js';
-import { PERIOD, REPEAT, STATE, colorOf } from '../app/todo-rules.js';
+import { GOAL, PERIOD, REPEAT, STATE, colorOf } from '../app/todo-rules.js';
 import { blockAt, breakAfter } from '../app/plan.js';
-import { comesOn, createList, firstDayOf, isSameRepeat, toMinutes, toTime } from '../app/todo-list.js';
+import { comesOn, createList, firstDayOf, goalStart, isSameRepeat, toMinutes, toTime } from '../app/todo-list.js';
 import { ICON, ICON_PATH, iconOf, ownColor } from '../app/todo-icons.js';
 import { daysInARow, partsOf, periodBefore, statsOf, stepPeriod, timesInARow } from '../app/todo-stats.js';
 
@@ -248,4 +248,25 @@ test('popular names have a color of their own, and every icon can be drawn', () 
   assert.equal(ownColor('Birthday'), '#f9b8cf');
   assert.equal(ownColor('Something'), null);
   for (const icon of Object.values(ICON)) assert.match(ICON_PATH[icon], /^[mM][\d .,a-zA-Z-]+$/, icon);
+});
+test('a week of goals starts on Monday and a month on the 1st, also around the new year', () => {
+  assert.deepEqual(['2027-01-01', '2027-01-03', '2027-01-04'].map((day) => goalStart(GOAL.WEEK, day)), [MONDAY, MONDAY, '2027-01-04']);
+  assert.deepEqual(['2026-12-31', '2027-01-01'].map((day) => goalStart(GOAL.MONTH, day)), ['2026-12-01', '2027-01-01']);
+});
+test('a goal is in its week or month, and on its day when it has one, but not in the Inbox or left from before', () => {
+  const week = { goal: GOAL.WEEK, goal_from: MONDAY };
+  const list = listOf([task({ text: 'Run', day: null, ...week }), task({ text: 'Call', day: MONDAY, ...week }), task({ text: 'Passport', day: null, goal: GOAL.MONTH, goal_from: '2026-12-01' }), task({ text: 'Milk', day: null }), task({ text: 'Gone', day: null, ...week, is_deleted: true })]);
+  assert.deepEqual(texts(list.goals(GOAL.WEEK, MONDAY)), ['Run', 'Call']);
+  assert.deepEqual(texts(list.goals(GOAL.MONTH, '2026-12-01')), ['Passport']);
+  assert.deepEqual(list.goals(GOAL.WEEK, '2027-01-04'), []);
+  assert.deepEqual([texts(list.on(MONDAY)), texts(list.inbox()), list.leftBefore(TODAY)], [['Call'], ['Milk'], []]);
+});
+test('only open goals of earlier weeks are not done before', () => {
+  const list = listOf([task({ text: 'Open', day: null, goal: GOAL.WEEK, goal_from: '2026-12-21' }), task({ text: 'Done', day: null, goal: GOAL.WEEK, goal_from: '2026-12-21', done_on: TODAY }), task({ text: 'Now', day: null, goal: GOAL.WEEK, goal_from: MONDAY })]);
+  assert.deepEqual(texts(list.goalsBefore(GOAL.WEEK, MONDAY)), ['Open']);
+});
+test('a goal without a day counts on the day you did it', () => {
+  const list = listOf([task({ day: null, goal: GOAL.MONTH, goal_from: '2026-12-01', done_on: TODAY })]);
+  assert.equal(statsOf(list, PERIOD.WEEK, TODAY, TODAY).done, 1);
+  assert.equal(daysInARow(list, TODAY), 1);
 });

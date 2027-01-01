@@ -1,6 +1,6 @@
 // Works out which to-dos are on which day. Nothing here is saved or shown.
-import { addDays, daysInMonth, monthOf, sinceMonday, weekdayOf, yearOf } from './dates.js';
-import { REPEAT, STATE } from './todo-rules.js';
+import { addDays, daysInMonth, monthKey, monthOf, sinceMonday, weekdayOf, yearOf } from './dates.js';
+import { GOAL, REPEAT, STATE } from './todo-rules.js';
 
 const WORK_DAYS = 5;
 const WEEK_DAYS = 7;
@@ -37,6 +37,8 @@ export const weekdaysOf = (task) => task.weekdays ?? [weekdayOf(task.day)];
 export const everyOf = (task) => task.every ?? 1;
 const daysBetween = (first, day) => (Date.parse(day) - Date.parse(first)) / DAY_MS;
 const mondayOf = (day) => addDays(day, -sinceMonday(day));
+/** The first day of the week or month that a goal is for. */
+export const goalStart = (goal, day) => (goal === GOAL.WEEK ? mondayOf(day) : `${monthKey(day)}-01`);
 // How many days, weeks, months or years are between the first day and another one.
 const STEPS = {
   [REPEAT.DAY]: daysBetween,
@@ -63,7 +65,7 @@ export const byPosition = (a, b) => a.position - b.position || a.id.localeCompar
 
 /**
  * Sorts the to-dos by day. `tasks`, `marks`, `categories` and `pomodoros` are the rows of the database.
- * An item is one to-do on one day: { task, day, isDone, category, block }. `day` is null in the Inbox, and `block` is the id of its block or null.
+ * An item is one to-do on one day: { task, day, isDone, category, block }. `day` is null in the Inbox and for a goal without a day, and `block` is the id of its block or null.
  * An item of a time block is { task, day, isDone, category, start, end, own }. `start` and `end` are minutes since midnight,
  * and `own` is the time that is saved for this day: { time, minutes }.
  * An item of an event is { task, day, isDone, category, start, end }. `start` and `end` are null for the whole day.
@@ -104,6 +106,7 @@ export function createList(tasks, marks, categories, pomodoros = []) {
   const toItem = (task, day) => ({
     task, day, isDone: task.repeat ? stateOf(task, day) === STATE.DONE : Boolean(task.done_on), category: categoryOf(task), ...ownPart(task, day),
   });
+  const withoutDay = () => (byDay.get(null) ?? []).map((task) => toItem(task, null));
   const allOn = (day) => [...(byDay.get(day) ?? []), ...repeating.filter((task) => isOn(task, day))];
 
   return {
@@ -118,9 +121,15 @@ export function createList(tasks, marks, categories, pomodoros = []) {
     events: (day) => allOn(day).filter(isEvent).map((task) => toItem(task, day)).sort((a, b) => isAllDay(b) - isAllDay(a) || a.start - b.start || byPosition(a.task, b.task)),
     /** The Pomodoros that were finished on a day. Their category is the one of their block, or else the one of their to-do. */
     pomodoros: (day) => (pomodorosByDay.get(day) ?? []).map((one) => ({ ...one, category: categoryOf(byId.get(one.block_id)) ?? categoryOf(byId.get(one.task_id)) })),
-    inbox: () => (byDay.get(null) ?? []).map((task) => toItem(task, null)),
-    /** The single to-dos from before a day that are not done, oldest first. */
-    leftBefore: (day) => single.filter((task) => task.day && task.day < day && !task.done_on && !isBlock(task) && !isEvent(task)).sort((a, b) => a.day.localeCompare(b.day) || byPosition(a, b)).map((task) => toItem(task, task.day)),
+    /** Everything without a day: the Inbox, and the goals that have none. */
+    withoutDay,
+    inbox: () => withoutDay().filter(({ task }) => !task.goal),
+    /** The goals of a week or month. `from` is its first day. */
+    goals: (goal, from) => single.filter((task) => task.goal === goal && task.goal_from === from).map((task) => toItem(task, task.day)),
+    /** The goals of all weeks or months before this one that are not done. */
+    goalsBefore: (goal, from) => single.filter((task) => task.goal === goal && task.goal_from < from && !task.done_on).map((task) => toItem(task, task.day)),
+    /** The single to-dos from before a day that are not done, oldest first. Goals are not in it, because they stay in their week or month. */
+    leftBefore: (day) => single.filter((task) => task.day && task.day < day && !task.done_on && !task.goal && !isBlock(task) && !isEvent(task)).sort((a, b) => a.day.localeCompare(b.day) || byPosition(a, b)).map((task) => toItem(task, task.day)),
     /** One to-do on one day, or null when it is not there any more. */
     find(id, day) {
       const task = byId.get(id);

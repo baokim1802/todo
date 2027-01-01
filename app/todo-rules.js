@@ -9,6 +9,11 @@ export const REPEAT_LABEL = { [REPEAT.DAY]: 'Every day', [REPEAT.WEEKDAY]: 'Mond
 export const UNITS = { [REPEAT.DAY]: 'days', [REPEAT.WEEK]: 'weeks', [REPEAT.MONTH]: 'months', [REPEAT.YEAR]: 'years' };
 export const MAX_EVERY = 99;
 
+/** A goal is a to-do for a whole week or month. It can have a day as well. */
+export const GOAL = { WEEK: 'week', MONTH: 'month' };
+/** The columns of a to-do that is not a goal. */
+export const NO_GOAL = { goal: null, goal_from: null };
+
 /** What happened to a repeating to-do on one day. */
 export const STATE = { OPEN: 'open', DONE: 'done', SKIPPED: 'skipped' };
 

@@ -1,13 +1,13 @@
-// The Today screen: the events and time blocks of a day, the Pomodoro timer, and the to-dos for any time.
+// The Today screen: the events and time blocks of a day, the Pomodoro timer, the goals of the week and the month, and the to-dos for any time.
 import { addDays, showDay, today } from './dates.js';
 import { closeSheet, esc, field, openSheet, plural, toast } from './parts.js';
 import * as timer from './timer.js';
 import * as data from './todo-data.js';
 import { MIDNIGHT, isAllDay, isBlock, isEvent, isSameRepeat, toMinutes, toTime } from './todo-list.js';
-import { MAX_LETTERS, VIEW } from './todo-rules.js';
+import { GOAL, MAX_LETTERS, VIEW } from './todo-rules.js';
 import { timesInARow } from './todo-stats.js';
 import { categoryField, checkbox, chosenCategory, chosenRepeat, chosenTimes, clean, doing, draw, itemOf, noteField, repeatField, sayFirstDay, timeFields } from './todo-ui.js';
-import { addForm, eventSign, hours, icon, leftNotice, lengthTape, planLines, quick, row, showLength, showTime, step, tickBox, tint } from './todo-views.js';
+import { addForm, eventSign, goalsNote, hours, icon, leftNotice, lengthTape, planLines, quick, row, showLength, showTime, step, tickBox, tint } from './todo-views.js';
 
 const { PHASE } = timer;
 const USUAL_LENGTH = 60; // of a new block
@@ -169,7 +169,7 @@ export function todayView(at) {
   const anyTime = `<aside class="note any-time" data-drop="${day}" data-block=""><header><h3>Any time</h3></header><ul class="todos">${free.map((item) => row(item, at, { after: isToday && !now && !item.isDone ? `<button class="link" data-todo-do="work-on">${FOCUS}</button>` : '' })).join('')}</ul>${addForm(day, 'Add a to-do', '')}</aside>`;
   return `<div class="page today-page"><div class="top"><h1>${showDay(day, at.isPhone ? { weekday: 'short', month: 'short', day: 'numeric' } : { weekday: 'long', month: 'long', day: 'numeric' })}</h1>${isToday ? '' : '<button class="btn" data-todo-do="to-today">Today</button>'}${step('back', 'step-day', 'The day before')}${step('next', 'step-day', 'The day after')}</div>
     ${planLines(allDay, at)}${isToday ? leftNotice(list.leftBefore(day), day) : ''}
-    <div class="today-grid ${isToday ? '' : 'two'}">${dayPart(at, day, blocks, timed, items, current)}${isToday ? nowPart(at, blocks, timed, items, now, current) : ''}${anyTime}</div>${at.isPhone ? quick(day, 'Add a to-do', '') : ''}</div>`;
+    <div class="today-grid ${isToday ? '' : 'two'}">${dayPart(at, day, blocks, timed, items, current)}${isToday ? nowPart(at, blocks, timed, items, now, current) : ''}<div class="tiers">${goalsNote(GOAL.WEEK, day, at, false)}${goalsNote(GOAL.MONTH, day, at, false)}${anyTime}</div></div>${at.isPhone ? quick(day, 'Add a to-do', '') : ''}</div>`;
 }
 
 // ---------- adding and changing a block ----------

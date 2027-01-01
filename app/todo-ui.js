@@ -4,10 +4,10 @@ import { kept } from './boxes.js';
 import { addDays, addMonths, isDay, monthKey, showDay, today, weekOf, weekdayOf } from './dates.js';
 import { ask, closeSheet, esc, field, openSheet, plural, toast } from './parts.js';
 import * as data from './todo-data.js';
-import { MIDNIGHT, everyOf, firstDayOf, isAllDay, isSameRepeat, toMinutes, toTime, weekdaysOf } from './todo-list.js';
+import { MIDNIGHT, everyOf, firstDayOf, goalStart, isAllDay, isSameRepeat, toMinutes, toTime, weekdaysOf } from './todo-list.js';
 import { stepPeriod } from './todo-stats.js';
 import { ICON, iconOf, ownColor } from './todo-icons.js';
-import { FILTER, MAX_EVERY, MAX_LETTERS, PERIOD, REPEAT, REPEAT_LABEL, UNITS, colorOf } from './todo-rules.js';
+import { FILTER, GOAL, MAX_EVERY, MAX_LETTERS, NO_GOAL, PERIOD, REPEAT, REPEAT_LABEL, UNITS, colorOf } from './todo-rules.js';
 import * as ownViews from './todo-views.js';
 
 const SYNC_MS = 60_000; // looks for changes of other devices while the app is on the screen
@@ -150,12 +150,23 @@ function blockField({ day, block }) {
   return `<div class="field"><label for="f-block">Time block</label><select id="f-block" name="block"><option value="">Any time</option>${blocks.map(({ task }) => `<option value="${task.id}" ${task.id === block ? 'selected' : ''}>${esc(task.text)}</option>`).join('')}</select></div>`;
 }
 
+/** The first day of the goal that a to-do is, or would become. */
+const goalFrom = ({ task, day }, goal) => (task.goal === goal ? task.goal_from : goalStart(goal, day ?? today()));
+/** The choice to make a to-do a goal of a week or a month. One that repeats cannot be a goal. */
+const goalField = (item) => `<fieldset class="goal-choice"><legend>Goal</legend>${chips('goal', [['', 'No'], ...Object.values(GOAL).map((goal) => [goal, ownViews.goalName(goal, goalFrom(item, goal))])], item.task.goal ?? '')}</fieldset>`;
+/** What was chosen in goalField: { goal, goal_from }. */
+function chosenGoal(values, item) {
+  const goal = values.get('goal');
+  return goal && !values.get('repeat') ? { goal, goal_from: goalFrom(item, goal) } : NO_GOAL;
+}
+
 function editSheet(item) {
   const { task, day, isDone, category } = item;
   openSheet('Edit', `<form class="edit-todo" data-todo-form="save" data-id="${task.id}" data-day="${day ?? ''}">
     ${field('To-do', 'text', { value: task.text, required: true, attrs: `maxlength="${MAX_LETTERS.TEXT}" autocomplete="off"` })}
-    <div class="pair">${field('Day', 'day', { type: 'date', value: day ?? '', hint: 'Empty: it stays in the Inbox' })}${field('Time', 'time', { type: 'time', value: task.time ?? '' })}</div>
+    <div class="pair">${field('Day', 'day', { type: 'date', value: day ?? '', hint: task.goal ? 'Empty: it is only in the goals' : 'Empty: it stays in the Inbox' })}${field('Time', 'time', { type: 'time', value: task.time ?? '' })}</div>
     ${blockField(item)}
+    ${goalField(item)}
     ${categoryField(category)}
     ${repeatField(task, day)}
     ${noteField(task.note)}
@@ -261,6 +272,11 @@ const actions = {
   period({ dataset }) { at.period = dataset.period; at.anchor = today(); draw(); },
   'move-day': ({ dataset }) => doing(moveToToday(data.todos().on(dataset.day).filter((item) => isShown(item) && !item.isDone && !item.task.repeat))),
   'move-left': ({ dataset }) => doing(moveToToday(left(dataset.before))),
+  'move-goals'(el) {
+    const { goal, from } = el.closest('[data-goal]').dataset;
+    const ids = el.dataset.ids.split(' ');
+    return doing(Promise.all(data.todos().goalsBefore(goal, from).filter(({ task }) => ids.includes(task.id)).map((item) => data.moveGoal(item, from))));
+  },
   'show-left'({ dataset }) { openSheet('Left from before', `<div data-todo="left" data-before="${dataset.before}"></div>`); draw(); },
   categories: categoriesSheet,
   'edit-category': ({ dataset }) => categorySheet(categoryOf(dataset.category)),
@@ -285,9 +301,9 @@ const forms = {
     const text = clean(values.get('text'));
     if (!text) return;
     form.reset();
-    const { day, block } = form.dataset;
+    const { day, block, goal, from } = form.dataset;
     const isFiltered = block === undefined && ![FILTER.ALL, FILTER.NONE].includes(at.filter);
-    await doing(data.add(text, day || null, isFiltered ? at.filter : null, block || null));
+    await doing(data.add(text, day || null, isFiltered ? at.filter : null, block || null, goal ? { goal, goal_from: from } : NO_GOAL));
   },
   async save(values, form) {
     const item = itemOf(form);
@@ -298,7 +314,7 @@ const forms = {
     if (repeating.repeat && !day) throw new Error('A to-do that repeats needs a day to start on.');
     const category = await chosenCategory(values, form);
     const block = values.has('block') ? { block_id: values.get('block') || null } : {};
-    const row = { text, note: clean(values.get('note')), time: values.get('time') || null, category_id: category, ...block, day, ...repeating };
+    const row = { text, note: clean(values.get('note')), time: values.get('time') || null, category_id: category, ...block, ...chosenGoal(values, item), day, ...repeating };
     closeSheet();
     if (!isSameRepeat(item.task, row)) sayFirstDay(row);
     await doing(data.save(item, row));
@@ -331,13 +347,13 @@ const forms = {
 
 const START_PX = 6; // a mouse that moves less than this is a click
 const HOLD_MS = 350; // how long a finger rests on a to-do before it can be dragged
-let drag = null; // { row, x, y, isTouch, isMoving, timer }
+let drag = null; // { row, source, x, y, isTouch, isMoving, timer }. `source` is the list it comes from
 let isAfterDrag = false; // the click that follows a drag must not open the to-do
 
 function startDrag(e) {
   const row = e.target.closest('.todos > li[data-id]');
   if (!row || e.button !== 0 || !e.isPrimary || e.target.closest('.box') || row.closest('dialog')) return;
-  drag = { row, x: e.clientX, y: e.clientY, isTouch: e.pointerType !== 'mouse', isMoving: false };
+  drag = { row, source: row.closest('[data-drop]'), x: e.clientX, y: e.clientY, isTouch: e.pointerType !== 'mouse', isMoving: false };
   if (drag.isTouch) drag.timer = setTimeout(lift, HOLD_MS);
 }
 function lift() {
@@ -364,9 +380,25 @@ function moveDrag(e) {
   const { top, height } = other.getBoundingClientRect();
   other[e.clientY < top + height / 2 ? 'before' : 'after'](drag.row);
 }
+/**
+ * Puts a to-do into the goals of a week or month. It keeps its day, so it is on the day and in the goals.
+ * A goal that is dragged from its day back to the goals loses the day.
+ */
+async function dropOnGoals(item, source, { goal, from }, above, below) {
+  if (item.task.repeat) { draw(); return toast('A to-do that repeats cannot be a goal.'); }
+  const isBack = item.task.goal === goal && item.task.goal_from === from && !source?.dataset.goal;
+  const day = isBack ? null : item.day;
+  await doing(data.place(item, day, above, below, day ? undefined : null, { goal, goal_from: from }));
+}
+/** The to-do above or below a row. A goal with a day can be in the list already: its own row does not count. */
+function neighbor(row, way) {
+  let el = row[way];
+  while (el && el.dataset.id === row.dataset.id) el = el[way];
+  return el ? itemOf(el) : null;
+}
 /** Puts the to-do where it was dropped, or back when `isKept` is false. */
 async function endDrag(isKept) {
-  const { row, target, isMoving, timer } = drag;
+  const { row, source, target, isMoving, timer } = drag;
   clearTimeout(timer);
   drag = null;
   if (!isMoving) return;
@@ -377,9 +409,11 @@ async function endDrag(isKept) {
   const item = itemOf(row);
   const day = target?.dataset.drop || null;
   const isInList = target?.contains(row);
-  const [above, below] = [row.previousElementSibling, row.nextElementSibling].map((el) => (isInList && el ? itemOf(el) : null));
+  const [above, below] = ['previousElementSibling', 'nextElementSibling'].map((way) => (isInList ? neighbor(row, way) : null));
   document.querySelectorAll('[data-todo]').forEach((host) => drawn.delete(host)); // the rows were moved by hand
-  if (!isKept || !target || !item || (!isInList && day === item.day)) return draw();
+  if (!isKept || !target || !item) return draw();
+  if (target.dataset.goal) return dropOnGoals(item, source, target.dataset, above, below);
+  if (!isInList && day === item.day) return draw();
   const block = target.dataset.block === undefined ? undefined : target.dataset.block || null;
   await doing(isInList ? data.place(item, day, above, below, block) : data.moveTo(item, day, block));
 }

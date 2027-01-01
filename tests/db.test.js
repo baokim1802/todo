@@ -4,7 +4,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import { HTTP, createClient } from '../app/supa.js';
 import { ICON } from '../app/todo-icons.js';
-import { MAX_EVERY, REPEAT, STATE, TABLE } from '../app/todo-rules.js';
+import { GOAL, MAX_EVERY, REPEAT, STATE, TABLE } from '../app/todo-rules.js';
 import { PEOPLE, PUBLISHABLE_KEY, memoryStorage, startSupabase } from './local-supabase.js';
 
 let supa;
@@ -96,6 +96,13 @@ test('an event has a day, and both a time and a length or none of them', async (
   const { id } = await add({ time: '15:00', minutes: 60 });
   assert.equal((await me.insert(TABLE.TASKS, newTask())).is_event, false);
   for (const wrong of [{ day: null }, { time: '15:00' }, { minutes: 60 }, { done_on: '2026-12-30' }, { block_id: id }]) await assert.rejects(add(wrong), refused(HTTP.BAD_REQUEST), JSON.stringify(wrong));
+});
+test('a goal has the first day of its week or month, with or without a day', async () => {
+  const [me] = people;
+  const [week, month] = [{ goal: GOAL.WEEK, goal_from: '2026-12-28' }, { goal: GOAL.MONTH, goal_from: '2026-12-01' }];
+  for (const right of [week, month, { ...week, day: null }]) assert.equal((await me.insert(TABLE.TASKS, newTask(right))).goal_from, right.goal_from);
+  const wrong = [{ goal: GOAL.WEEK }, { goal_from: '2026-12-28' }, { ...week, goal_from: '2026-12-29' }, { ...month, goal_from: '2026-12-02' }, { ...month, goal: 'year' }, { ...week, repeat: REPEAT.DAY }, { ...week, is_event: true }, { ...week, time: '09:00', minutes: 30 }];
+  for (const values of wrong) await assert.rejects(me.insert(TABLE.TASKS, newTask(values)), refused(HTTP.BAD_REQUEST), JSON.stringify(values));
 });
 test('blocks and Pomodoros belong to one person', async () => {
   const [me, other] = people;

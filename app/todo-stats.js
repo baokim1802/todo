@@ -56,7 +56,7 @@ const byPlanned = (a, b) => b.planned - a.planned;
  * A to-do without a day counts on the day you did it.
  */
 export function statsOf(list, period, day, today, isShown = () => true) {
-  const undated = Map.groupBy(list.inbox().filter((item) => item.isDone && isShown(item)), (item) => item.task.done_on);
+  const undated = Map.groupBy(list.withoutDay().filter((item) => item.isDone && isShown(item)), (item) => item.task.done_on);
   const itemsOn = (one) => [...list.on(one).filter(isShown), ...(undated.get(one) ?? [])];
   const past = [];
   const blocks = [];
@@ -100,7 +100,7 @@ export function statsOf(list, period, day, today, isShown = () => true) {
 
 /** How many days in a row have something done. Today counts once something is done, and does not break the row before that. */
 export function daysInARow(list, today) {
-  const done = new Set(list.inbox().filter((item) => item.isDone).map((item) => item.task.done_on));
+  const done = new Set(list.withoutDay().filter((item) => item.isDone).map((item) => item.task.done_on));
   const hasDone = (day) => done.has(day) || list.on(day).some((item) => item.isDone);
   let row = hasDone(today) ? 1 : 0;
   for (let day = addDays(today, -1); hasDone(day); day = addDays(day, -1)) row++;
