@@ -64,6 +64,7 @@ It has no reminders: an iPhone gets notifications only from a server, and this a
 - **Pomodoros:** press **Start a Pomodoro** in Today when you are ready, in a block or in your free time. Nothing starts by itself. It runs 25 minutes, then a break of 5, or a long one of 15 after four. After the break it waits until you press Start again, and it goes on until you press Stop, also after the end of the block. **Focus** beside a to-do starts one for that to-do
 - Each finished Pomodoro is one small drink (a daisy in Roses) at its block. It belongs to the block in which you started it. The timer never ticks a block
 - **Bell and Notification:** the bell needs one press on the page first, because browsers do not allow sound before that. A notification shows when you are in another window
+- **Earlier** is at the top of the day in Today. What is over goes in there when you tick it, or by itself an hour after its end. It shows a snack for each one you ticked, and a pale one for each you did not. Press it to open or close it
 - **Another time on one day:** open a block that repeats and choose "Change the time only on this day"
 - When the page is closed or the computer sleeps at the end of a Pomodoro, the timer stops and that one is not counted
 - Blocks are in Today, Week, Month and Stats. **Hide time blocks** hides them in Week and Month, and each device keeps its own choice. The diary shows only the events and the to-dos, also those that are in a block

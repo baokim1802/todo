@@ -11,7 +11,7 @@ import { FILTER, GOAL, MAX_EVERY, MAX_LETTERS, NO_GOAL, PERIOD, REPEAT, REPEAT_L
 import * as ownViews from './todo-views.js';
 
 const SYNC_MS = 60_000; // looks for changes of other devices while the app is on the screen
-const POP_MS = 400; // as long as the animation in todo.css
+const POP_MS = 700; // as long as the animation in todo.css
 const PHONE = matchMedia('(max-width: 800px)');
 
 const keptHidden = kept('todo:hide-blocks');
@@ -26,7 +26,8 @@ const at = {
   period: PERIOD.WEEK,
   anchor: today(), // a day in the period of the statistics
   get isPhone() { return PHONE.matches; },
-  popped: '', // the to-do that was ticked just now. Only its box moves
+  popped: new Map(), // what was ticked just now: its key -> when its box began to jump
+  settled: () => {}, // runs when a box has jumped
   links: [], // buttons to other screens beside the title of the week: [address, name]
   switcher: () => '', // more buttons beside the title of the month, as HTML
   areBlocksHidden: keptHidden.load() ?? false, // hides the time blocks in the week and the month. Each device keeps its own choice
@@ -53,6 +54,9 @@ export function draw() {
     const focused = host.contains(document.activeElement) ? document.activeElement.dataset.key : null;
     host.innerHTML = html;
     drawn.set(host, html);
+    for (const box of host.querySelectorAll('.tick.pop')) { // a box that is drawn again goes on with its jump
+      for (const jump of box.closest('[data-id]').getAnimations({ subtree: true })) jump.startTime = Number(box.dataset.since);
+    }
     const byKey = (key) => host.querySelector(`[data-key="${CSS.escape(key)}"]`);
     for (const [key, value] of typed) { const input = byKey(key); if (input) input.value = value; }
     for (const [name, top] of scrolled) { const el = host.querySelector(`[data-keep="${CSS.escape(name)}"]`); if (el) el.scrollTop = top; }
@@ -66,12 +70,15 @@ export function look({ day, month }) {
   if (isDay(`${month}-01`)) at.month = month;
 }
 
-let popTimer;
 /** Lets the box of a to-do jump once. */
 function pop(key) {
-  at.popped = key;
-  clearTimeout(popTimer);
-  popTimer = setTimeout(() => { at.popped = ''; }, POP_MS);
+  const since = document.timeline.currentTime;
+  at.popped.set(key, since);
+  setTimeout(() => {
+    if (at.popped.get(key) !== since) return; // the tick was taken away, or it was ticked once more
+    at.popped.delete(key);
+    at.settled();
+  }, POP_MS);
 }
 
 /** Shows a change at once, and waits until it is kept on this device. */
@@ -79,6 +86,14 @@ export async function doing(change) {
   draw();
   await change;
   draw();
+}
+
+/** Ticks a to-do or a block, or takes the tick away. */
+function tick(item, isDone) {
+  const key = ownViews.keyOf(item);
+  if (isDone) pop(key);
+  else at.popped.delete(key);
+  return doing(data.tick(item, isDone));
 }
 
 /** The to-do, block or event that a part of the page is about. */
@@ -284,7 +299,7 @@ const actions = {
   edit: (el) => { const item = itemOf(el); if (item) editSheet(item); },
   'new-event': ({ dataset }) => eventSheet(null, dataset.day),
   'edit-event': (el) => { const event = itemOf(el); if (event) eventSheet(event, event.day); },
-  toggle(el) { const item = itemOf(el); closeSheet(); return doing(data.tick(item, !item.isDone)); },
+  toggle(el) { const item = itemOf(el); closeSheet(); return tick(item, !item.isDone); },
   async delete(el) {
     const item = itemOf(el);
     if (item.task.repeat) return deleteSheet(item);
@@ -474,8 +489,7 @@ function listen() {
     if (target.matches('[data-todo-tick]')) {
       const item = itemOf(target);
       if (!item) return draw();
-      if (target.checked) pop(target.dataset.key.replace('tick:', ''));
-      doing(data.tick(item, target.checked)).catch(problem);
+      tick(item, target.checked).catch(problem);
     }
     if (target.name === 'all-day') target.form.querySelector('.times').disabled = target.checked;
     if (target.name === 'weekday') target.closest('.weekdays').removeAttribute('data-follows');
@@ -513,7 +527,7 @@ function listen() {
 
 /**
  * Opens the to-dos and keeps them in step. `client` is the signed-in database and `name` the name of the copies on this device.
- * `links`, `switcher` and `hasBlocks` are explained at `at`, `more` adds { views, actions, forms } that only one app has, `changed` runs after something new came, and `report` shows a problem.
+ * `links`, `switcher` and `hasBlocks` are explained at `at`, `more` adds { views, actions, forms, settled } that only one app has, `changed` runs after something new came, and `report` shows a problem.
  */
 export async function start({ client, name, links = [], switcher = () => '', hasBlocks = false, more = {}, changed = () => {}, report }) {
   problem = report;
@@ -521,6 +535,7 @@ export async function start({ client, name, links = [], switcher = () => '', has
   Object.assign(views, more.views);
   Object.assign(actions, more.actions);
   Object.assign(forms, more.forms);
+  if (more.settled) at.settled = more.settled;
   data.reportTo(report);
   await data.open({ client, name, changed() { draw(); changed(); } });
   listen();

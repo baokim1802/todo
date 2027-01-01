@@ -57,7 +57,7 @@ const plannedOn = (day, at) => [...eventsOn(day, at), ...blocksOn(day, at)].sort
 export const planMarks = (planned) => (planned.length ? `<span class="plan-marks">${planned.slice(0, FEW_SNACKS).map((item) => `<i class="${isEvent(item.task) ? 'event' : ''} ${tint(item.category)}"></i>`).join('')}</span>` : '');
 
 /** One small snack for each to-do. It gets its color when the to-do is done. */
-const snacks = (items, max) => `<span class="snacks" role="img" aria-label="${items.filter((item) => item.isDone).length} of ${items.length} done">${items.slice(0, max).map((item) => `<i class="${item.isDone ? 'got' : ''}"></i>`).join('')}</span>`;
+export const snacks = (items, max) => `<span class="snacks" role="img" aria-label="${items.filter((item) => item.isDone).length} of ${items.length} done">${items.slice(0, max).map((item) => `<i class="${item.isDone ? 'got' : ''}"></i>`).join('')}</span>`;
 
 /** The class for the color of a category, like "tint-3f7fbf". todo-ui.js makes the rule for it. */
 export const tint = (category) => (category ? `tint-${category.color.replace('#', '')}` : '');
@@ -79,13 +79,13 @@ export function lengthTape({ start, end }) {
   return `<span class="length" role="img" aria-label="${showLength(end - start)}">${shortLength(end - start)}</span>`;
 }
 
-/** The box that ticks a to-do or a block. */
-export const tickBox = (item, at) => `<label class="box ${tint(item.category)}" title="${item.category ? esc(item.category.name) : ''}"><input type="checkbox" data-todo-tick data-key="tick:${keyOf(item)}" aria-label="${esc(item.task.text)}" ${item.isDone ? 'checked' : ''}><span class="tick ${at.popped === keyOf(item) ? 'pop' : ''}"></span></label>`;
+/** The box that ticks a to-do or a block. `at.popped` has those that were ticked just now. */
+export const tickBox = (item, at) => `<label class="box ${tint(item.category)}" title="${item.category ? esc(item.category.name) : ''}"><input type="checkbox" data-todo-tick data-key="tick:${keyOf(item)}" aria-label="${esc(item.task.text)}" ${item.isDone ? 'checked' : ''}><span class="tick ${at.popped.has(keyOf(item)) ? `pop" data-since="${at.popped.get(keyOf(item))}` : ''}"></span></label>`;
 
 /** The small signs of something that repeats or has a note. */
 const marksOf = (task) => `${task.repeat ? icon('again', 'mark') : ''}${task.note ? icon('note', 'mark') : ''}`;
 
-/** One to-do: the box to tick, and its words, which open it. `at.popped` is the one that was ticked just now. `after` is HTML for the end of the line. */
+/** One to-do: the box to tick, and its words, which open it. `after` is HTML for the end of the line. */
 export function row(item, at, { withDay = false, withCategory = false, after = '', cls = '' } = {}) {
   const { task, day, isDone, category } = item;
   const about = [withDay && day ? showDay(day, yearOf(day) === yearOf(today()) ? { weekday: 'short', ...DAY_AND_MONTH } : SHORT_DAY) : '', task.time ? showTime(toMinutes(task.time)) : ''].filter(Boolean).join(', ');

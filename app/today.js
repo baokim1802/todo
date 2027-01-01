@@ -7,7 +7,7 @@ import { MIDNIGHT, isAllDay, isBlock, isEvent, isSameRepeat, toMinutes, toTime }
 import { GOAL, MAX_LETTERS, VIEW } from './todo-rules.js';
 import { timesInARow } from './todo-stats.js';
 import { categoryField, checkbox, chosenCategory, chosenRepeat, chosenTimes, clean, doing, draw, itemOf, noteField, repeatField, sayFirstDay, timeFields } from './todo-ui.js';
-import { addForm, eventSign, goalsNote, hours, icon, leftNotice, lengthTape, planLines, quick, row, showLength, showTime, step, tickBox, tint } from './todo-views.js';
+import { addForm, eventSign, goalsNote, hours, icon, keyOf, leftNotice, lengthTape, planLines, quick, row, showLength, showTime, snacks, step, tickBox, tint } from './todo-views.js';
 
 const { PHASE } = timer;
 const USUAL_LENGTH = 60; // of a new block
@@ -41,7 +41,7 @@ function treats(block, day, cls = '') {
 
 // ---------- the day ----------
 
-function blockCard(block, at, items, { isNow }) {
+function blockCard(block, at, items, { isNow, cls }) {
   const { task, day, isDone } = block;
   const inside = items.filter((item) => item.block === task.id);
   const inARow = task.repeat ? timesInARow(data.todos(), task, today()) : 0;
@@ -49,13 +49,13 @@ function blockCard(block, at, items, { isNow }) {
   const time = timer.minutesOf();
   const isOver = day < today() || (day === today() && block.end <= time);
   const isFilling = !isDone && isGoingOn(block, time);
-  return `<li class="slot ${tint(block.category)} ${isNow ? 'is-now' : ''} ${isFilling ? 'filling' : ''} ${isDone ? 'done' : ''}" data-id="${task.id}" data-day="${day}" ${hasLength(block) ? `data-drop="${day}" data-block="${task.id}"` : ''} style="--length: ${isDone ? 0 : block.end - block.start}${isFilling ? `; --over: ${(partOver(block, time) * 100).toFixed(1)}%` : ''}">
+  return `<li class="slot ${tint(block.category)} ${isNow ? 'is-now' : ''} ${isFilling ? 'filling' : ''} ${isDone ? 'done' : ''} ${cls}" data-id="${task.id}" data-day="${day}" ${hasLength(block) ? `data-drop="${day}" data-block="${task.id}"` : ''} style="--length: ${isDone ? 0 : block.end - block.start}${isFilling ? `; --over: ${(partOver(block, time) * 100).toFixed(1)}%` : ''}">
     ${tickBox(block, at)}<button class="name" data-todo-do="edit-block">${lengthTape(block)}${esc(task.text)}</button>
     <small class="hours">${about}${task.note ? icon('note', 'mark') : ''}${treats(block, day, 'small')}</small>
     ${hasLength(block) ? `<ul class="todos">${inside.map((item) => row(item, at)).join('')}</ul>${!isNow && !isDone && !isOver ? addForm(day, `Add to ${esc(task.text)}`, task.id) : ''}` : ''}</li>`;
 }
 /** A to-do that has a time. */
-const timedCard = (item, at) => `<li class="slot ${tint(item.category)} ${item.isDone ? 'done' : ''}" data-id="${item.task.id}" data-day="${item.day}" style="--length: 0">${tickBox(item, at)}<button class="name" data-todo-do="edit">${esc(item.task.text)}</button><small class="hours">${showTime(startOf(item))}${item.task.note ? icon('note', 'mark') : ''}</small></li>`;
+const timedCard = (item, at, cls) => `<li class="slot ${tint(item.category)} ${item.isDone ? 'done' : ''} ${cls}" data-id="${item.task.id}" data-day="${item.day}" style="--length: 0">${tickBox(item, at)}<button class="name" data-todo-do="edit">${esc(item.task.text)}</button><small class="hours">${showTime(startOf(item))}${item.task.note ? icon('note', 'mark') : ''}</small></li>`;
 const startOf = (item) => item.start ?? toMinutes(item.task.time);
 /** An event that has a time. */
 const eventCard = (event) => `<li class="slot event ${tint(event.category)}" data-id="${event.task.id}" data-day="${event.day}" style="--length: 0">${eventSign(event)}<button class="name" data-todo-do="edit-event">${esc(event.task.text)}</button><small class="hours">${hours(event)}${event.task.note ? icon('note', 'mark') : ''}</small></li>`;
@@ -67,17 +67,60 @@ function dayPart(at, day, blocks, events, items, current) {
   const all = [...events, ...blocks, ...items.filter((item) => item.task.time && !item.block)].sort((a, b) => startOf(a) - startOf(b));
   const show = (item) => {
     if (isEvent(item.task)) return eventCard(item);
-    return isBlock(item.task) ? blockCard(item, at, items, { isNow: item.task.id === current?.task.id }) : timedCard(item, at);
+    const cls = isLeaving(item) ? LEAVING : '';
+    return isBlock(item.task) ? blockCard(item, at, items, { isNow: item.task.id === current?.task.id, cls }) : timedCard(item, at, cls);
   };
-  const isEarly = (item) => {
-    const end = item.end ?? startOf(item);
-    return day === today() && item.task.id !== current?.task.id && end <= time && (item.isDone || end + FOLD_AFTER <= time);
-  };
-  const early = all.filter(isEarly);
+  const endOf = (item) => item.end ?? startOf(item);
+  const isLongOver = (item) => endOf(item) + FOLD_AFTER <= time;
+  const isOver = (item) => day === today() && item.task.id !== current?.task.id && endOf(item) <= time;
+  /** It was ticked just now, and goes to Earlier when its box has jumped. */
+  const isLeaving = (item) => isOver(item) && !isLongOver(item) && item.isDone && at.popped.has(keyOf(item));
+  const early = all.filter((item) => isOver(item) && (item.isDone || isLongOver(item)) && !isLeaving(item));
   const toTick = early.filter((item) => !isEvent(item.task));
   const list = (some) => `<ul class="plan">${some.map(show).join('')}</ul>`;
-  return `<section class="plan-part" aria-label="The day">${early.length ? `<button class="early" data-todo-do="early" aria-expanded="${isEarlyOpen}">Earlier${toTick.length ? `: ${toTick.filter((item) => item.isDone).length} of ${toTick.length} done` : ''}</button>${isEarlyOpen ? list(early) : ''}` : ''}${list(all.filter((item) => !isEarly(item)))}
+  return `<section class="plan-part" aria-label="The day">${early.length ? `<button class="early" data-todo-do="early" aria-expanded="${isEarlyOpen}"><i></i>Earlier${toTick.length ? snacks(toTick.sort((a, b) => b.isDone - a.isDone), toTick.length) : ''}</button>${isEarlyOpen ? list(early) : ''}` : ''}${list(all.filter((item) => !early.includes(item)))}
     ${blocks.length ? '' : ABOUT_BLOCKS}<div class="row"><button class="link" data-todo-do="new-block" data-day="${day}">New time block</button><button class="link" data-todo-do="new-event" data-day="${day}">New event</button></div></section>`;
+}
+
+// ---------- moving ----------
+
+const LEAVING = 'leaving'; // the class of a card that goes to Earlier in a moment
+const GLIDE = { duration: 420, easing: 'cubic-bezier(.3, 1.25, .5, 1)' };
+const FLY = { duration: 520, easing: 'cubic-bezier(.5, 0, .6, 1)', fill: 'forwards' };
+const LAND = { delay: FLY.duration - 60, duration: 520, easing: 'ease-out', fill: 'backwards' };
+const CALM = matchMedia('(prefers-reduced-motion: reduce)');
+
+/** The cards of the day and the links below them. */
+const partsOfDay = () => [...document.querySelectorAll('.plan-part .slot, .plan-part > .row')].map((el) => ({ el, id: el.dataset.id, place: el.getBoundingClientRect() }));
+
+/** Lets a card that is no longer in the list fly into Earlier. */
+function flyTo(face, { el, place }) {
+  const to = face.getBoundingClientRect();
+  const [x, y] = [to.left + to.width / 2 - place.left - place.width / 2, to.top + to.height / 2 - place.top - place.height / 2];
+  Object.assign(el.style, { left: `${place.left}px`, top: `${place.top}px`, width: `${place.width}px` });
+  el.classList.add('flying');
+  el.inert = true;
+  document.body.append(el);
+  el.animate([{}, { scale: 1.04, rotate: '1.5deg', offset: 0.22 }, { opacity: 1, offset: 0.8 }, { translate: `${x}px ${y}px`, scale: 0.1, rotate: '-10deg', opacity: 0 }], FLY).finished.finally(() => el.remove());
+}
+
+/** Draws the screen. The cards glide to their new places, and those that are folded away fly into Earlier. */
+function glide() {
+  const before = new Map(partsOfDay().map((part) => [part.id, part]));
+  draw();
+  if (CALM.matches) return;
+  for (const { el, id, place } of partsOfDay()) {
+    const old = before.get(id);
+    before.delete(id);
+    if (!old) el.animate({ opacity: [0, 1], scale: [0.94, 1] }, GLIDE);
+    else if (old.place.top !== place.top) el.animate({ translate: [`0 ${old.place.top - place.top}px`, '0 0'] }, GLIDE);
+  }
+  const box = document.querySelector('.early');
+  if (!box || !before.size) return;
+  const face = box.querySelector(':scope > i');
+  for (const part of before.values()) flyTo(face, part);
+  face.animate({ scale: [1, '1.3 .8', '.88 1.18', '1.08 .95', 1], rotate: ['0deg', '-8deg', '7deg', '-3deg', '0deg'] }, LAND);
+  if (!isEarlyOpen && before.size === 1) [...box.querySelectorAll('.got')].at(-1)?.animate({ scale: [0, 1.5, 1], rotate: ['0deg', '-16deg', '0deg'] }, LAND);
 }
 
 // ---------- now ----------
@@ -236,7 +279,7 @@ function sendLeft(el, to) {
 const redraw = (change) => { change(); draw(); };
 
 const actions = {
-  early: () => redraw(() => { isEarlyOpen = !isEarlyOpen; }),
+  early() { isEarlyOpen = !isEarlyOpen; glide(); },
   'new-block': ({ dataset }) => newBlock(dataset.day ?? today()),
   'edit-block': (el) => { const block = itemOf(el); if (block) blockSheet(block); },
   'timer-begin': () => redraw(timer.begin),
@@ -253,7 +296,7 @@ const actions = {
 };
 
 /** What only this app adds to the to-dos. */
-export const more = { views: { [VIEW.TODAY]: todayView }, actions, forms: { 'save-block': saveBlock } };
+export const more = { views: { [VIEW.TODAY]: todayView }, actions, forms: { 'save-block': saveBlock }, settled() { if (document.querySelector(`.plan-part .${LEAVING}`)) glide(); } };
 
 const shown = () => document.querySelector(`[data-todo="${VIEW.TODAY}"]`);
 let lastMinute = null;
@@ -263,7 +306,7 @@ function show(isChanged) {
   document.title = now && now.phase !== PHASE.READY ? `${face(now)} ${timer.blockOf(now)?.task.text ?? FOCUS}` : TITLE;
   if (!shown()) return;
   const minute = toTime(Math.floor(timer.minutesOf()));
-  if (isChanged || minute !== lastMinute) { lastMinute = minute; return draw(); }
+  if (isChanged || minute !== lastMinute) { lastMinute = minute; return glide(); }
   const clock = document.querySelector('.now-sheet .time');
   if (!now || !clock) return;
   clock.textContent = face(now);
