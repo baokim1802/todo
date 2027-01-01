@@ -39,9 +39,10 @@ It has no reminders: an iPhone gets notifications only from a server, and this a
 
 - **New challenge** is in **Challenges**. It has a name, a start, a number of days (at most 366), and if you like a time, a link, a category and a note. Web addresses in the note can be pressed
 - **Each day** it is one of the to-dos of the day, in Today, Week, Month and the diary, with its number, like **Day 5**. Tick it there or in Challenges. In Today it is on top of the day, or at its time when it has one. Drag it into a time block if you want. It cannot go to another day
-- **The link** has a button beside the to-do. With a playlist of YouTube the button opens the video of this day: paste the link of the playlist, and no key is needed
+- **The link** has a button beside the to-do. With a playlist of YouTube the button opens the video of this day: paste the link of the playlist, and no key is needed. The playlist has to be public or unlisted
 - **Day 1 is video** says where the playlist begins. It is 2 at first, because the first video is often an introduction. **Check day 1** opens that video. A link copied from a later video of the playlist fills in its number
-- A day after the last video of the playlist opens the first video. This way of opening a playlist works today, but YouTube does not describe it anywhere, so it can change
+- **The videos of a playlist** are found by the app itself, with internet: it asks YouTube's player, and saves the list for all devices. A playlist with fewer videos than days is read again every day, for one that gets a new video each day. A day without a video opens the playlist
+- When the app cannot read the playlist, the button asks YouTube for the video by its number. That works on a computer, but the YouTube app on an iPad or iPhone may open another video
 - **The card** has a stamp for each day: a snack when it is done, and a gray circle when you missed it. Press an earlier day to tick it later. Below the name are the days done, the days in a row now, the best row, and the days to go
 - **Finished** has the challenges that are over. Press one to see its card
 - **Changing the start** gives the days other numbers. The ticks stay on their dates
@@ -217,6 +218,7 @@ app/
   todo-stats.js       the numbers of the statistics and of the challenges
   todo-challenges.js  the Challenges screen as HTML
   todo-links.js       reads the link of a challenge, and finds the video of a day in a playlist
+  todo-playlist.js    asks YouTube which videos are in a playlist
   todo-rules.js       names and limits
   todo-icons.js       the icons of the categories, and what popular names get
   app.js, app.css     only for this app: the sign-in, the top bar and Settings

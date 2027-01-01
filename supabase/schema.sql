@@ -108,6 +108,17 @@ alter table public.todo_tasks add  constraint todo_tasks_first_video check (firs
 alter table public.todo_tasks drop constraint if exists todo_tasks_challenge;
 alter table public.todo_tasks add  constraint todo_tasks_challenge check (not is_challenge or (coalesce(repeat = 'day', false) and every is null and until is not null and until between day and day + 365 and minutes is null and not is_event));
 
+-- The ids of the videos in the playlist of a challenge, in their order. The app finds them by itself.
+-- When the column is made, the challenges count as changed, so every device gets them again with the new column.
+do $$ begin
+  if not exists (select from information_schema.columns where table_schema = 'public' and table_name = 'todo_tasks' and column_name = 'videos') then
+    alter table public.todo_tasks add column videos text[] not null default '{}';
+    update public.todo_tasks set is_challenge = true where is_challenge;
+  end if;
+end $$;
+alter table public.todo_tasks drop constraint if exists todo_tasks_videos;
+alter table public.todo_tasks add  constraint todo_tasks_videos check (videos = '{}' or (is_challenge and array_position(videos, null) is null and array_to_string(videos, ' ') ~ '^[A-Za-z0-9_-]{11}( [A-Za-z0-9_-]{11})*$'));
+
 -- What happened to a repeating to-do on one of its days.
 create table if not exists public.todo_marks (
   user_id    uuid not null default auth.uid() references auth.users on delete cascade,

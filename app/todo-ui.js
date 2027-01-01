@@ -6,6 +6,7 @@ import { ask, closeSheet, esc, field, openSheet, plural, toast } from './parts.j
 import { views as challengeViews } from './todo-challenges.js';
 import * as data from './todo-data.js';
 import { linkOn, playlistOf, readLink } from './todo-links.js';
+import { readPlaylist } from './todo-playlist.js';
 import { MIDNIGHT, everyOf, firstDayOf, goalStart, isAllDay, isChallenge, isSameRepeat, lengthOf, toMinutes, toTime, weekdaysOf, yearlyFrom } from './todo-list.js';
 import { stepPeriod } from './todo-stats.js';
 import { ICON, iconOf, ownColor } from './todo-icons.js';
@@ -251,14 +252,42 @@ function challengeSheet(challenge) {
     <footer>${challenge ? '<button type="button" class="btn" data-todo-do="delete-challenge">Delete</button>' : ''}<button class="btn primary">Save</button></footer></form>`);
   showFirstVideo(document.querySelector('[data-todo-form=save-challenge]'));
 }
+const playlists = new Map(); // the videos of the playlists that were in the form: id -> ids of videos, or an empty list until they are known
 /** Shows the number of the first video when the link in the form is a playlist, and lets you look at that video. */
-function showFirstVideo(form) {
+async function showFirstVideo(form) {
   const { link, video } = form.elements;
   const address = readLink(link.value);
   const part = form.querySelector('.first-video');
-  part.disabled = !address || !playlistOf(address);
-  if (!part.disabled) part.querySelector('a').href = linkOn({ link: address, first_video: Number(video.value) || CHALLENGE.USUAL_VIDEO }, 1);
+  const list = address && playlistOf(address);
+  part.disabled = !list;
+  if (!list) return;
+  part.querySelector('a').href = linkOn({ link: address, first_video: Number(video.value) || CHALLENGE.USUAL_VIDEO, videos: playlists.get(list.id) }, 1);
+  if (playlists.has(list.id)) return;
+  playlists.set(list.id, []);
+  const videos = await readPlaylist(list.id);
+  if (!videos.length) return playlists.delete(list.id); // maybe there is internet the next time
+  playlists.set(list.id, videos);
+  if (form.isConnected) showFirstVideo(form);
 }
+const looked = new Set(); // the playlists that were read, each at most once a day: "id day"
+/**
+ * Finds the videos for the days of the challenges and saves them, so all devices have them. A playlist that has too few videos is read again
+ * on the next day, because some get a new video every day. A row without `videos` is from a database that does not have the column yet.
+ */
+async function findVideos() {
+  for (const { task } of data.todos().challenges()) {
+    const list = task.link && playlistOf(task.link);
+    const key = `${list?.id} ${today()}`;
+    if (!list || !task.videos || task.until < today() || task.videos.length >= task.first_video - 1 + lengthOf(task) || looked.has(key)) continue;
+    looked.add(key);
+    const videos = await readPlaylist(list.id);
+    const now = challengeOf(task.id)?.task; // it can have another link by now
+    if (!videos.length) looked.delete(key);
+    else if (now?.link === task.link && videos.join() !== now.videos.join()) await doing(data.saveAll(now, { videos }));
+  }
+}
+/** Keeps the to-dos in step, and then finds the videos that are missing. */
+const syncAll = () => data.sync().then(findVideos).catch(problem);
 /** A link that was copied from a later video of a playlist says which one day 1 is. The first video does not count, because it is often an introduction. */
 function takeIndex(form) {
   const address = readLink(form.elements.link.value);
@@ -440,7 +469,9 @@ const forms = {
       day, until: addDays(day, days - 1), repeat: REPEAT.DAY, every: null, weekdays: null, is_challenge: true, category_id: await chosenCategory(values, form),
     };
     closeSheet();
+    if (challenge?.task.videos && challenge.task.link !== link) row.videos = [];
     await doing(challenge ? data.saveAll(challenge.task, row) : data.addTask(row));
+    syncAll();
   },
   async 'save-category'(values, form) {
     const name = clean(values.get('name'));
@@ -581,7 +612,7 @@ function listen() {
   document.addEventListener('touchmove', (e) => { if (drag?.isMoving) e.preventDefault(); }, { passive: false }); // the page must not scroll under a to-do that you drag
   document.addEventListener('contextmenu', (e) => { if (drag?.isTouch) e.preventDefault(); });
   PHONE.addEventListener('change', draw);
-  const refresh = () => { if (!document.hidden) { draw(); data.sync().catch(problem); } };
+  const refresh = () => { if (!document.hidden) { draw(); syncAll(); } };
   setInterval(refresh, SYNC_MS);
   document.addEventListener('visibilitychange', refresh);
   window.addEventListener('online', refresh);
@@ -601,7 +632,7 @@ export async function start({ client, name, links = [], switcher = () => '', has
   data.reportTo(report);
   await data.open({ client, name, changed() { draw(); changed(); } });
   listen();
-  data.sync().catch(problem);
+  syncAll();
 }
 
 /** Asks before this device forgets to-dos that are not sent yet, and removes them. Returns false when you want to keep them. */

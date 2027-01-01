@@ -121,10 +121,12 @@ test('a goal has the first day of its week or month, with or without a day', asy
 test('a challenge comes every day and has a last day, and only a challenge has a link', async () => {
   const [me] = people;
   const add = (values) => me.insert(TABLE.TASKS, newTask({ repeat: REPEAT.DAY, until: '2027-01-29', is_challenge: true, ...values }));
-  const { link, first_video } = await add({ link: 'https://youtu.be/abc', first_video: 2 });
+  const { link, first_video, videos } = await add({ link: 'https://youtu.be/abc', first_video: 2 });
+  assert.deepEqual(videos, []);
+  assert.deepEqual((await add({ videos: ['Nvlxn0EnmbM', 'a-b_c123456'] })).videos, ['Nvlxn0EnmbM', 'a-b_c123456']);
   assert.deepEqual([link, first_video], ['https://youtu.be/abc', 2]);
   assert.equal((await add({ until: addDays('2026-12-30', CHALLENGE.MAX_DAYS - 1) })).link, '');
-  const wrong = [{ until: null }, { until: '2026-12-29' }, { until: addDays('2026-12-30', CHALLENGE.MAX_DAYS) }, { repeat: null }, { repeat: REPEAT.WEEK }, { every: 2 }, { is_event: true }, { time: '09:00', minutes: 30 }, { link: 'javascript:alert(1)' }, { link: 'https://youtu.be/abc', is_challenge: false }, { first_video: 0 }, { first_video: CHALLENGE.MAX_VIDEO + 1 }];
+  const wrong = [{ until: null }, { until: '2026-12-29' }, { until: addDays('2026-12-30', CHALLENGE.MAX_DAYS) }, { repeat: null }, { repeat: REPEAT.WEEK }, { every: 2 }, { is_event: true }, { time: '09:00', minutes: 30 }, { link: 'javascript:alert(1)' }, { link: 'https://youtu.be/abc', is_challenge: false }, { first_video: 0 }, { videos: ['short'] }, { videos: [null] }, { videos: ['Nvlxn0EnmbM x'] }, { videos: ['Nvlxn0EnmbM'], is_challenge: false }, { first_video: CHALLENGE.MAX_VIDEO + 1 }];
   for (const values of wrong) await assert.rejects(add(values), refused(HTTP.BAD_REQUEST), JSON.stringify(values));
 });
 test('blocks and Pomodoros belong to one person', async () => {

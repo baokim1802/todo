@@ -306,6 +306,11 @@ test('the numbers of a challenge: today does not break the row before it is over
   assert.deepEqual(numbers(D4, D1, D2), { done: 2, inARow: 0, best: 2, left: 4 }, 'day 3 was missed');
   assert.deepEqual(numbers('2027-02-01', D1, D2, D7), { done: 3, inARow: 1, best: 2, left: 0 }, 'when it is over');
 });
+test('with the videos of a playlist a day opens its own video, and a day without one the playlist', () => {
+  const yoga = { link: 'https://www.youtube.com/playlist?list=PLabc', first_video: 2, videos: ['intro______', 'day1_______', 'day2_______'] };
+  assert.deepEqual([1, 2, 3].map((number) => linkOn(yoga, number)), ['https://www.youtube.com/watch?v=day1_______', 'https://www.youtube.com/watch?v=day2_______', 'https://www.youtube.com/playlist?list=PLabc']);
+  assert.match(linkOn({ ...yoga, videos: [] }, 1), /index=2$/);
+});
 test('a link can be typed without https, and only a web address is one', () => {
   assert.equal(readLink(' youtu.be/abc '), 'https://youtu.be/abc');
   assert.equal(readLink('http://example.com/a?b=1'), 'http://example.com/a?b=1');

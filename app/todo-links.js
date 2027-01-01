@@ -27,8 +27,16 @@ export function playlistOf(link) {
 
 /** The page with all videos of a playlist. */
 export const playlistPage = (id) => `https://www.youtube.com/playlist?list=${id}`;
-/** The link for one day of a challenge. With a playlist each day has its own video, and day 1 has the video with the number `first_video`. */
-export function linkOn({ link, first_video }, number) {
+/**
+ * The link for one day of a challenge. With a playlist each day has its own video, and day 1 has the video with the number `first_video`.
+ * `videos` has the ids of the playlist. A day after the last video opens the playlist. While they are not known, YouTube has to find
+ * the video by its number. Its website does that, but its app on a phone or tablet does not.
+ */
+export function linkOn({ link, first_video, videos = [] }, number) {
   const list = playlistOf(link);
-  return list ? `${playlistPage(list.id)}&playnext=1&index=${first_video + number - 1}` : link;
+  if (!list) return link;
+  const index = first_video + number - 1;
+  if (!videos.length) return `${playlistPage(list.id)}&playnext=1&index=${index}`;
+  const video = videos[index - 1];
+  return video ? `https://www.youtube.com/watch?v=${video}` : playlistPage(list.id);
 }
