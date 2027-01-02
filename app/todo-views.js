@@ -5,7 +5,7 @@ import * as data from './todo-data.js';
 import { ICON, ICON_PATH, iconOf } from './todo-icons.js';
 import { isYoutube, linkOn } from './todo-links.js';
 import { everyOf, goalStart, isAllDay, isBlock, isChallenge, isEvent, toMinutes } from './todo-list.js';
-import { FILTER, GOAL, MAX_LETTERS, PERIOD, REPEAT } from './todo-rules.js';
+import { FILTER, GOAL, MAX_LETTERS, PERIOD, REPEAT, isFixed } from './todo-rules.js';
 import { daysInARow, periodBefore, statsOf } from './todo-stats.js';
 
 const MAX_SNACKS = 8; // more would not fit beside a title
@@ -216,15 +216,18 @@ export const hasAge = (category) => iconOf(category) === ICON.CAKE;
 function sinceOf({ task, day, category }) {
   const years = yearOf(day) - yearOf(task.day);
   if (!isEvent(task) || task.repeat !== REPEAT.YEAR || everyOf(task) > 1 || task.no_year || years < 1) return '';
-  return hasAge(category) ? ` · ${yearOf(task.day)} · ${plural(years, 'year')} old` : ` · since ${yearOf(task.day)} · ${plural(years, 'year')}`;
+  return hasAge(category) ? `${yearOf(task.day)} · ${plural(years, 'year')} old` : `since ${yearOf(task.day)} · ${plural(years, 'year')}`;
 }
+/** The time of an event or a block. Empty for a birthday or an anniversary without a time: everybody knows that it is the whole day. */
+const timeOf = (item) => (isAllDay(item) && item.category && isFixed(item.category) ? '' : hours(item));
 /** One time block or event: its name, which opens it, and the time. A block also has a box to tick. */
 function planLine(item, at) {
   const { task, day, category, isDone } = item;
   const [cls, sign, action] = isEvent(task) ? ['event', eventSign(item), 'edit-event'] : [isDone ? 'done' : '', tickBox(item, at), 'edit-block'];
-  return `<li class="${cls} ${tint(category)}" data-id="${task.id}" data-day="${day}">${sign}<button class="what" data-todo-do="${action}" data-key="edit:${keyOf(item)}">${isBlock(task) ? lengthTape(item) : ''}${esc(task.text)}<small>${hours(item)}${sinceOf(item)}${marksOf(task)}</small></button></li>`;
+  const about = [timeOf(item), sinceOf(item)].filter(Boolean).join(' · ');
+  return `<li class="${cls} ${tint(category)}" data-id="${task.id}" data-day="${day}">${sign}<button class="what" data-todo-do="${action}" data-key="edit:${keyOf(item)}">${isBlock(task) ? lengthTape(item) : ''}${esc(task.text)}${about ? `<small>${about}${marksOf(task)}</small>` : marksOf(task)}</button></li>`;
 }
-/** The names of the events of a day, for the calendar of the diary. */
+/** The names of the events of a day, for the calendar and the pages of the diary. */
 export const eventNames = (day) => data.todos().events(day).map((event) => `<span class="${tint(event.category)}">${smallSign(event)}${esc(event.task.text)}</span>`).join('');
 export const planLines = (items, at) => (items.length ? `<ul class="day-plan">${items.map((item) => planLine(item, at)).join('')}</ul>` : '');
 

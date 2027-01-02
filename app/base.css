@@ -15,7 +15,7 @@
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) {
   --paper: #2d0d17; --panel: #3f1622; --sheet: #381420; --ink: #f9e2dd; --soft: #d3a4a4; --line: #f9e2dd2e; --wine: #eeb8b6; --on-wine: #2d0d17; --rose: #b4505f; --star: #ff8d93; --veil: #12040999; --mark: #7a4326; --shadow: 0 14px 26px -14px #000c; --button: #e3a5a8; --petals: .25; --top: #37121d; color-scheme: dark;
 } }
-:root[data-theme='dark'], body.night {
+:root[data-theme='dark'] {
   --paper: #2d0d17; --panel: #3f1622; --sheet: #381420; --ink: #f9e2dd; --soft: #d3a4a4; --line: #f9e2dd2e; --wine: #eeb8b6; --on-wine: #2d0d17; --rose: #b4505f; --star: #ff8d93; --veil: #12040999; --mark: #7a4326; --shadow: 0 14px 26px -14px #000c; --button: #e3a5a8; --petals: .25; --top: #37121d; color-scheme: dark;
 }
 * { box-sizing: border-box; min-width: 0; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--wine) 35%, transparent) transparent; }
