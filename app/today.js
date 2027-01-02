@@ -3,8 +3,9 @@ import { addDays, showDay, today } from './dates.js';
 import { closeSheet, esc, field, openSheet, plural, toast } from './parts.js';
 import * as timer from './timer.js';
 import * as data from './todo-data.js';
+import { ICON, iconOf } from './todo-icons.js';
 import { MIDNIGHT, isAllDay, isBlock, isChallenge, isEvent, isSameRepeat, toMinutes, toTime } from './todo-list.js';
-import { GOAL, MAX_LETTERS, VIEW } from './todo-rules.js';
+import { GOAL, MAX_LETTERS, VIEW, isFixed } from './todo-rules.js';
 import { timesInARow } from './todo-stats.js';
 import { categoryField, checkbox, chosenCategory, chosenRepeat, chosenTimes, clean, doing, draw, itemOf, noteField, repeatField, sayFirstDay, timeFields } from './todo-ui.js';
 import { addForm, badge, dayLink, dayTag, eventSign, goalsNote, hours, icon, keyOf, leftNotice, lengthTape, planLines, quick, row, showLength, showTime, snacks, step, tickBox, tint } from './todo-views.js';
@@ -16,6 +17,11 @@ const RADIUS = 100;
 const AROUND = 2 * Math.PI * RADIUS;
 const TITLE = document.title;
 const FOCUS = 'Focus'; // the button that starts a Pomodoro for one to-do, and the title while it runs outside of all blocks
+const SIGN = { [PHASE.FOCUS]: '🍅', [PHASE.BREAK]: '☕', [PHASE.LONG_BREAK]: '☕' };
+const PAUSED = '⏸️';
+const NO_TIMER = '📌';
+const DAY_SIGN = { [ICON.CAKE]: '🎂', [ICON.HEART]: '❤️' };
+const GAP = '\u2003'; // a wide space between the parts of the title
 
 let isEarlyOpen = false;
 
@@ -26,6 +32,29 @@ const isGoingOn = ({ day, start, end }, time) => day === today() && start <= tim
 const partOver = ({ start, end }, time) => (time - start) / (end - start);
 const isRest = (now) => now.phase !== PHASE.FOCUS;
 const face = (now) => { const seconds = Math.ceil(timer.leftOf(now) / 1000); return [Math.floor(seconds / 60), seconds % 60].map((n) => String(n).padStart(2, '0')).join(':'); };
+/** The name of the open to-do you work on, or undefined. */
+function workOf(now) {
+  const chosen = now.task && data.todos().find(now.task, now.day);
+  return chosen && !chosen.isDone ? chosen.task.text : undefined;
+}
+/** The event with a time that is going on, or undefined. */
+const eventAt = (events, time) => events.find((event) => event.start <= time && time < event.end);
+/** The name of what it is time for: the block of now, or an event when there is none or you ticked it. It is undefined in free time. */
+function nameOfNow() {
+  const block = timer.currentBlock();
+  const item = block && !block.isDone ? block : eventAt(data.todos().events(today()).filter((event) => !isAllDay(event)), timer.minutesOf());
+  return item?.task.text;
+}
+/** The birthdays and anniversaries of today, like "🎂 Anna". */
+const specialDays = () => data.todos().events(today()).filter(({ category }) => category && isFixed(category)).map(({ task, category }) => `${DAY_SIGN[iconOf(category)]} ${task.text}`);
+/** What it is time for, like "🍅 18:42 Study", or "📌 Study" without a timer. A Pomodoro outside of all blocks has the name of its to-do. In free time it is the name of the app. */
+function signOfNow(now) {
+  if (now && now.phase !== PHASE.READY) return `${now.left === null ? SIGN[now.phase] : PAUSED} ${face(now)} ${isRest(now) ? 'Break' : timer.blockOf(now)?.task.text ?? workOf(now) ?? FOCUS}`;
+  const name = nameOfNow();
+  return name ? `${NO_TIMER} ${name}` : TITLE;
+}
+/** The title of the window. The extension in gnome/ reads it and shows its parts in the top bar of the computer. */
+const titleOf = (now) => [signOfNow(now), ...specialDays()].map((part) => part.replaceAll(GAP, ' ')).join(GAP);
 const passed = (now) => 1 - timer.leftOf(now) / now.whole;
 const button = (action, label, cls = '') => `<button class="btn ${cls}" data-todo-do="${action}">${label}</button>`;
 
@@ -137,9 +166,8 @@ const nextCard = (next) => `<small>Next up</small><span class="next ${tint(next.
 function clockOf(now, block, next) {
   const start = button('timer-begin', 'Start a Pomodoro', 'primary');
   if (now) {
-    const chosen = now.task && data.todos().find(now.task, now.day);
     const isPaused = now.left !== null;
-    const work = chosen && !chosen.isDone ? esc(chosen.task.text) : FOCUS;
+    const work = esc(workOf(now) ?? FOCUS);
     const stop = button('timer-stop', 'Stop');
     const run = { part: passed(now), clock: face(now) };
     return {
@@ -183,7 +211,7 @@ function nowPart(at, blocks, events, items, now, current) {
   const day = today();
   const time = timer.minutesOf();
   const next = [...blocks.filter((block) => hasLength(block) && !block.isDone), ...events].filter((item) => item.start > time).sort((a, b) => a.start - b.start)[0];
-  const event = events.find((one) => one.start <= time && time < one.end);
+  const event = eventAt(events, time);
   const isFocus = now?.phase === PHASE.FOCUS;
   const inside = current ? items.filter((item) => item.block === current.task.id) : [];
   const { part, words, clock, buttons } = clockOf(now, current, next);
@@ -311,7 +339,7 @@ let lastMinute = null;
 /** Runs every second. Only the numbers change, and once a minute the whole screen. */
 function show(isChanged) {
   const now = timer.state();
-  document.title = now && now.phase !== PHASE.READY ? `${face(now)} ${timer.blockOf(now)?.task.text ?? FOCUS}` : TITLE;
+  document.title = titleOf(now);
   if (!shown()) return;
   const minute = toTime(Math.floor(timer.minutesOf()));
   if (isChanged || minute !== lastMinute) { lastMinute = minute; return glide(); }

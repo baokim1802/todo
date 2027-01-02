@@ -1,0 +1,17 @@
+.todo-now {
+  spacing: 4px;
+}
+/* The numbers have the same width, so the top bar does not move every second. */
+.todo-text {
+  max-width: 22em;
+  font-feature-settings: "tnum";
+}
+.todo-days {
+  spacing: 14px;
+}
+.todo-day {
+  spacing: 5px;
+}
+.todo-day-text {
+  max-width: 12em;
+}

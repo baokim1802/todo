@@ -1,0 +1,6 @@
+{
+  "uuid": "my-todo-timer@localhost",
+  "name": "To-do",
+  "description": "Shows the birthdays and anniversaries of today, the current time block and the Pomodoro timer of the To-do app in the top bar.",
+  "shell-version": ["46"]
+}

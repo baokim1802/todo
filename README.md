@@ -80,6 +80,7 @@ It has no reminders: an iPhone gets notifications only from a server, and this a
 - **Pomodoros:** press **Start a Pomodoro** in Today when you are ready, in a block or in your free time. Nothing starts by itself. It runs 25 minutes, then a break of 5, or a long one of 15 after four. After the break it waits until you press Start again, and it goes on until you press Stop, also after the end of the block. **Focus** beside a to-do starts one for that to-do
 - Each finished Pomodoro is one small drink (a daisy in Roses) at its block. It belongs to the block in which you started it. The timer never ticks a block
 - **Bell and Notification:** the bell needs one press on the page first, because browsers do not allow sound before that. A notification shows when you are in another window
+- **Top bar:** on a Linux computer with GNOME, the current time block, the timer and the birthdays of today can stand beside the clock at the top of the screen (see [To-do in the top bar](#6-to-do-in-the-top-bar-optional))
 - **Earlier** is at the top of the day in Today. What is over goes in there when you tick it, or by itself an hour after its end. It shows a snack for each one you ticked, and a pale one for each you did not. Press it to open or close it
 - **Another time on one day:** open a block that repeats and choose "Change the time only on this day"
 - When the page is closed or the computer sleeps at the end of a Pomodoro, the timer stops and that one is not counted
@@ -189,12 +190,23 @@ The answer is like `{"added": 2, "day": "2026-12-31", "message": "2 to-dos added
 - **A new version:** run `npm run app` again, then close the app and open it again. Do the same after you move this folder or install another Node
 - **Remove it:** delete `~/.local/share/applications/my-todo.desktop` and the folder `~/.local/share/my-todo`. That folder has the sign-in and what was not sent yet
 
+### 6. To-do in the top bar (optional)
+
+`npm run topbar` shows a capybara with the time block of now on the right of the clock of GNOME 46, like `Study`, and with the Pomodoro timer while it runs, like `18:42 Study`. On the left of the clock are the birthdays and anniversaries of today, with their icons. Log out and in again after it. A press on it opens the app.
+
+- **Outside of all blocks,** or when the block is ticked, it is the event of now. In free time nothing is there. A Pomodoro outside of all blocks shows the name of its to-do
+- It shows only what is in the app from step 5, and only while its window is open. The window can be minimized
+- `☕` is a break and `⏸️` a timer that is paused, both without the capybara. When a break is over, the block of now stands there without a time
+- **A new version:** run `npm run topbar` again, then log out and in. For another version of GNOME, add its number to `shell-version` in `gnome/metadata.json` first
+- **Remove it:** `gnome-extensions uninstall my-todo-timer@localhost`
+
 ## Commands
 
 | Command | What it does |
 |---|---|
 | `npm start` | Build the site and open it at http://localhost:4346 |
 | `npm run app` | Put the app in the app menu of this Linux computer, or update it there |
+| `npm run topbar` | Show the birthdays of today, the current time block and the timer in the top bar of GNOME, or update it there |
 | `npm run dev` | The whole app with a local test database in Docker. Nothing reaches your real to-dos |
 | `npm test` | Tests of the days, the events, the blocks, the challenges, the weekly schedule and the events as lines of text, the statistics, the database (needs Docker) and the shared files |
 | `npm run share` | Copy the files that this app and the diary share, in both directions |
@@ -232,8 +244,10 @@ app/
   schedule-text.js, events-text.js  only for this app: read and write these two texts
   text-lines.js       only for this app: what both texts have in common, and what is different in them
   plan.js             only for this app: the lengths of the Pomodoros, and which block is now
+gnome/                the extension that shows the birthdays of today, the current time block and the timer in the top bar of GNOME. It reads the title of the app's window
 supabase/schema.sql   tables, privacy rules and the function for the shortcut; safe to run again
 scripts/share.js      copies the shared files
+scripts/topbar.js     installs the extension in gnome/
 scripts/make-icons.js draws the app icon (app/icon-*.png). It uses the drawings of the diary
 tests/                tests
 ```
